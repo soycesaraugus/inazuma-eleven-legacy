@@ -1,0 +1,183 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Inazuma Eleven Legacy</title>
+<style>
+*{box-sizing:border-box;touch-action:none}
+body{margin:0;background:#101820;color:white;font-family:Arial;overflow:hidden}
+#game{width:100vw;height:100dvh;display:flex;flex-direction:column}
+header{height:48px;display:flex;justify-content:space-around;align-items:center;background:#111d29;font-weight:bold}
+canvas{width:100%;flex:1;min-height:0;display:block;background:#25864a}
+#controls{height:125px;background:#111d29;display:flex;align-items:center;justify-content:space-around;padding:8px;gap:8px}
+#stick{width:105px;height:105px;border-radius:50%;background:#34495e;position:relative;border:3px solid #8295a8}
+#knob{width:43px;height:43px;border-radius:50%;background:#e8edf2;position:absolute;left:28px;top:28px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+button{border:0;border-radius:14px;background:#2464b5;color:white;font-weight:bold;padding:14px 12px;min-width:65px}
+button:active{background:#f0a52c}
+small{font-size:10px}
+</style>
+</head>
+<body>
+<div id="game">
+<header>
+<span>RAIMON 0 - 0 RIVAL</span>
+<span id="clock">00:00</span>
+<span>7 VS 7</span>
+</header>
+<canvas id="field"></canvas>
+<div id="controls">
+<div id="stick"><div id="knob"></div></div>
+<div class="actions">
+<button id="pass">PASE</button>
+<button id="shoot">TIRO</button>
+<button id="dribble">REGATE</button>
+<button id="switch">CAMBIAR</button>
+<button id="special">TÉCNICA</button>
+</div>
+</div>
+</div>
+<script>
+const canvas=document.getElementById("field");
+const ctx=canvas.getContext("2d");
+let W=0,H=0,t=0,score=0;
+let players=[],ball={x:0,y:0,vx:0,vy:0};
+let selected=0,joy={x:0,y:0},drag=false;
+function resize(){
+ const r=canvas.getBoundingClientRect();
+ const d=Math.min(devicePixelRatio||1,2);
+ canvas.width=r.width*d;canvas.height=r.height*d;
+ ctx.setTransform(d,0,0,d,0,0);
+ W=r.width;H=r.height;
+}
+function setup(){
+ players=[];
+ for(let i=0;i<7;i++){
+  players.push({x:W*.17+(i%3)*W*.10,y:H*(.2+i*.095),team:0,
+   speed:2.5,number:i+1});
+  players.push({x:W*.83-(i%3)*W*.10,y:H*(.2+i*.095),team:1,
+   speed:1.7,number:i+1});
+ }
+ ball={x:W/2,y:H/2,vx:0,vy:0};
+}
+function field(){
+ ctx.fillStyle="#25864a";ctx.fillRect(0,0,W,H);
+ for(let i=0;i<8;i++){
+  ctx.fillStyle=i%2?"#25864a":"#2b9251";
+  ctx.fillRect(i*W/8,0,W/8,H);
+ }
+ ctx.strokeStyle="rgba(255,255,255,.8)";
+ ctx.lineWidth=2;ctx.strokeRect(12,12,W-24,H-24);
+ ctx.beginPath();ctx.moveTo(W/2,12);ctx.lineTo(W/2,H-12);
+ ctx.stroke();
+ ctx.beginPath();ctx.arc(W/2,H/2,Math.min(W,H)*.12,0,Math.PI*2);ctx.stroke();
+ ctx.strokeRect(12,H*.28, W*.12,H*.44);
+ ctx.strokeRect(W*.88,H*.28,W*.10,H*.44);
+ ctx.fillStyle="white";
+ ctx.fillRect(2,H*.43,12,H*.14);
+ ctx.fillRect(W-14,H*.43,12,H*.14);
+}
+function drawPlayer(p,i){
+ ctx.fillStyle=p.team?"#df4545":"#1689f5";
+ ctx.beginPath();ctx.arc(p.x,p.y,11,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle="white";ctx.lineWidth=2;ctx.stroke();
+ ctx.fillStyle="white";ctx.font="bold 10px Arial";
+ ctx.textAlign="center";ctx.fillText(p.number,p.x,p.y+3);
+ if(i===selected*2){
+  ctx.strokeStyle="#ffe66d";ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(p.x,p.y,16,0,Math.PI*2);ctx.stroke();
+ }
+}
+function update(){
+ t++;
+ const p=players[selected*2];
+ if(p){
+  p.x+=joy.x*p.speed;p.y+=joy.y*p.speed;
+  p.x=Math.max(20,Math.min(W/2-15,p.x));
+  p.y=Math.max(20,Math.min(H-20,p.y));
+ }
+ players.forEach((q,i)=>{
+  if(q.team===1){
+   const dx=ball.x-q.x,dy=ball.y-q.y,d=Math.hypot(dx,dy)||1;
+   q.x+=dx/d*.65;q.y+=dy/d*.65;
+  }
+ });
+ ball.x+=ball.vx;ball.y+=ball.vy;
+ ball.vx*=.985;ball.vy*=.985;
+ if(ball.y<15||ball.y>H-15)ball.vy*=-.8;
+ if(ball.x<15||ball.x>W-15)ball.vx*=-.8;
+ players.forEach(q=>{
+  if(Math.hypot(ball.x-q.x,ball.y-q.y)<17){
+   ball.vx+=(ball.x-q.x)*.04;
+   ball.vy+=(ball.y-q.y)*.04;
+  }
+ });
+ if(Math.abs(ball.vx)+Math.abs(ball.vy)<.04){
+  if(Math.hypot(ball.x-p.x,ball.y-p.y)<25){
+   ball.x=p.x+12;ball.y=p.y;
+  }
+ }
+}
+function draw(){
+ update();field();
+ players.forEach(drawPlayer);
+ ctx.fillStyle="white";ctx.beginPath();
+ ctx.arc(ball.x,ball.y,7,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle="#222";ctx.stroke();
+ requestAnimationFrame(draw);
+}
+function kick(power){
+ const p=players[selected*2];
+ if(!p)return;
+ let dx=joy.x,dy=joy.y;
+ if(Math.hypot(dx,dy)<.2)dx=1;
+ const d=Math.hypot(dx,dy);
+ ball.x=p.x+dx/d*18;ball.y=p.y+dy/d*18;
+ ball.vx=dx/d*power;ball.vy=dy/d*power;
+}
+function bindButton(id,fn){
+ document.getElementById(id).addEventListener("pointerdown",e=>{
+  e.preventDefault();fn();
+ });
+}
+bindButton("pass",()=>kick(5));
+bindButton("shoot",()=>kick(10));
+bindButton("dribble",()=>{
+ const p=players[selected*2];
+ if(p){p.x+=joy.x*22;p.y+=joy.y*22;}
+});
+bindButton("special",()=>kick(14));
+bindButton("switch",()=>{selected=(selected+1)%7;});
+const stick=document.getElementById("stick");
+const knob=document.getElementById("knob");
+function moveStick(e){
+ const r=stick.getBoundingClientRect();
+ let x=e.clientX-(r.left+r.width/2);
+ let y=e.clientY-(r.top+r.height/2);
+ const d=Math.hypot(x,y),max=32;
+ if(d>max){x=x/d*max;y=y/d*max;}
+ joy={x:x/max,y:y/max};
+ knob.style.left=(28+x)+"px";knob.style.top=(28+y)+"px";
+}
+stick.addEventListener("pointerdown",e=>{
+ drag=true;stick.setPointerCapture(e.pointerId);moveStick(e);
+});
+stick.addEventListener("pointermove",e=>{if(drag)moveStick(e)});
+function release(){
+ drag=false;joy={x:0,y:0};knob.style.left="28px";knob.style.top="28px";
+}
+stick.addEventListener("pointerup",release);
+stick.addEventListener("pointercancel",release);
+function timer(){
+ const s=Math.floor(t/60);
+ document.getElementById("clock").textContent=
+ String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+}
+setInterval(timer,1000);
+resize();setup();draw();
+window.addEventListener("resize",()=>{resize();setup()});
+</script>
+</body>
+</html>
