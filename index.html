@@ -58,7 +58,7 @@ let players=[],selected=3,joy={x:0,y:0};
 let goals=[0,0],lastGoal=0,aiPassCooldown=0,lastObservedOwner=-1;
 
 let ball={x:0,y:0,vx:0,vy:0,owner:-1};
-let pickupLock=0,lastKicker=-1,passTarget=-1;
+let pickupLock=0,lastKicker=-1,passTarget=-1,passFrames=0;
 
 const blueFormation=[
  [.12,.50],[.27,.27],[.27,.73],
@@ -113,7 +113,7 @@ function resetBall(){
  selected=3;
  const kickoff=players[selected*2];
  ball={x:kickoff.x+19,y:kickoff.y,vx:0,vy:0,owner:selected*2};
- pickupLock=0;lastKicker=-1;passTarget=-1;
+ pickupLock=0;lastKicker=-1;passTarget=-1;passFrames=0;
 }
 function moveToward(p,x,y,speed){
  const dx=x-p.x;
@@ -213,21 +213,23 @@ function update(step){
   controlled.y=clamp(controlled.y+joy.y*speed*step,20,H-20);
   if(running)stamina=Math.max(0,stamina-.045*step);
   else stamina=Math.min(100,stamina+.07*step);
-  if(ball.owner===selected*2){const m=Math.hypot(joy.x,joy.y);const dx=m>.15?joy.x/m:1;const dy=m>.15?joy.y/m:0;ball.x=controlled.x+dx*18;ball.y=controlled.y+dy*18;}
+  if(ball.owner===selected*2){const m=Math.hypot(joy.x,joy.y);const dx=m>.15?joy.x/m:1;const dy=m>.15?joy.y/m:0;const tx=controlled.x+dx*23,ty=controlled.y+dy*23;ball.vx+=(tx-ball.x)*.16;ball.vy+=(ty-ball.y)*.16;ball.x+=ball.vx*step;ball.y+=ball.vy*step;ball.vx*=.72;ball.vy*=.72;}
  }
  updateAI(step);
  if(ball.owner>=0){
   const carrier=players[ball.owner];
   if(carrier){
-   if(ball.owner!==selected*2){const dir=carrier.team===0?1:-1;ball.x=carrier.x+dir*18;ball.y=carrier.y;}
+   if(ball.owner!==selected*2){const dir=carrier.team===0?1:-1;const tx=carrier.x+dir*23,ty=carrier.y;ball.vx+=(tx-ball.x)*.16;ball.vy+=(ty-ball.y)*.16;ball.x+=ball.vx*step;ball.y+=ball.vy*step;ball.vx*=.72;ball.vy*=.72;}
   }else ball.owner=-1;
  }else{
   if(passTarget>=0){
+   passFrames+=step;
    const receiver=players[passTarget];
    if(receiver){
     const dx=receiver.x-ball.x,dy=receiver.y-ball.y,d=Math.hypot(dx,dy);
-    if(d<23){ball.owner=passTarget;selected=passTarget%2===0?passTarget/2:selected;ball.vx=0;ball.vy=0;passTarget=-1;lastKicker=-1;}
-    else{const travel=Math.min(6.2,d);ball.x+=dx/d*travel*step;ball.y+=dy/d*travel*step;}
+    if(d<25){ball.owner=passTarget;selected=passTarget%2===0?passTarget/2:selected;ball.vx=0;ball.vy=0;passTarget=-1;passFrames=0;lastKicker=-1;}
+    else if(passFrames<55){const travel=Math.min(7.2,d);ball.x+=dx/d*travel*step;ball.y+=dy/d*travel*step;}
+    else{passTarget=-1;passFrames=0;ball.vx=dx/d*4.8;ball.vy=dy/d*4.8;}
    }else passTarget=-1;
   }else{ball.x+=ball.vx*step;ball.y+=ball.vy*step;}
   pickupLock=Math.max(0,pickupLock-step);
@@ -339,7 +341,7 @@ function passBall(){
  ball.owner=-1;
  ball.x=p.x+dx/d*20;ball.y=p.y+dy/d*20;
  ball.vx=dx/d*7.4;ball.vy=dy/d*7.4;
- lastKicker=selected*2;pickupLock=12;passTarget=targetIndex;
+ lastKicker=selected*2;pickupLock=12;passTarget=targetIndex;passFrames=0;
  selected=targetIndex/2;
 }
 function bind(id,fn){
