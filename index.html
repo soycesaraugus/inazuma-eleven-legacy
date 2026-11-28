@@ -240,7 +240,7 @@ function update(step){
     lastGoal=Date.now();resetBall();
    }else{ball.vx*=-.65;ball.x=clamp(ball.x,16,W-16);}
   }
-  if(pickupLock<=0&&Math.hypot(ball.vx,ball.vy)<1.5){
+  if(passTarget<0&&pickupLock<=0&&Math.hypot(ball.vx,ball.vy)<1.5){
    let nearest=-1,best=15;
    players.forEach((q,i)=>{if(i===lastKicker&&pickupLock>0)return;const d=distance(q,ball);if(d<best){best=d;nearest=i;}});
    if(nearest>=0){ball.owner=nearest;ball.vx=0;ball.vy=0;lastKicker=-1;passTarget=-1;if(nearest%2===0)selected=nearest/2;}
