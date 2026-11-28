@@ -215,6 +215,7 @@ function update(){
   if(nearest>=0){ball.owner=nearest;ball.vx=0;ball.vy=0;}
  }
  document.getElementById("score").textContent=goals[0]+" - "+goals[1];
+ document.getElementById("shoot").textContent=ball.owner===selected*2?"TIRO":"ENTRADA";
  document.getElementById("fill").style.width=stamina+"%";
 }
 function drawPlayer(p,i){
@@ -261,15 +262,35 @@ function draw(){
 function shoot(power){
  const p=players[selected*2];
  if(!p||ball.owner!==selected*2)return;
-
  let dx=joy.x,dy=joy.y;
  if(Math.hypot(dx,dy)<.2){dx=1;dy=(H/2-p.y)/Math.max(H,1);}
  const d=Math.hypot(dx,dy)||1;
  ball.owner=-1;
- ball.x=p.x+dx/d*17;
- ball.y=p.y+dy/d*17;
- ball.vx=dx/d*power;
- ball.vy=dy/d*power;
+ ball.x=p.x+dx/d*16;ball.y=p.y+dy/d*16;
+ ball.vx=dx/d*power;ball.vy=dy/d*power;
+}
+
+function tackle(){
+ const index=selected*2,p=players[index];
+ if(!p||ball.owner===index)return;
+ if(ball.owner<0){
+  if(distance(p,ball)<=34){
+   ball.owner=index;ball.vx=0;ball.vy=0;
+   ball.x=p.x+12;ball.y=p.y;
+  }
+  return;
+ }
+ const rival=players[ball.owner];
+ if(!rival||rival.team===0)return;
+ if(distance(p,rival)<=34){
+  ball.owner=index;ball.vx=0;ball.vy=0;
+  ball.x=p.x+12;ball.y=p.y;
+ }
+}
+
+function shootOrTackle(){
+ if(ball.owner===selected*2)shoot(10);
+ else tackle();
 }
 function passBall(){
  const p=players[selected*2];
@@ -300,7 +321,7 @@ function bind(id,fn){
 }
 
 bind("pass",passBall);
-bind("shoot",()=>shoot(10));
+bind("shoot",shootOrTackle);
 
 bind("dribble",()=>{
  const p=players[selected*2];
