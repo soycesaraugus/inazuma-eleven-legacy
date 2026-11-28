@@ -237,10 +237,9 @@ function update(step){
   }
  }
  // Cambio automático: al perder la posesión o quedar el balón libre, selecciona al azul más cercano.
- if(ball.owner>=0&&players[ball.owner]?.team===1){
-  selected=closestBlueToBall();
- }else if(ball.owner<0){
-  selected=closestBlueToBall();
+ if(ball.owner!==lastObservedOwner){
+  if(ball.owner>=0&&players[ball.owner]?.team===1)selected=closestBlueToBall();
+  else if(ball.owner<0)selected=closestBlueToBall();
  }
  lastObservedOwner=ball.owner;
  document.getElementById("score").textContent=goals[0]+" - "+goals[1];
