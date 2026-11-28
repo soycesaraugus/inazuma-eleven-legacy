@@ -1,263 +1,152 @@
 
-<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Inazuma Eleven Legacy 0.2</title>
-<style>
-*{box-sizing:border-box;touch-action:none}
-body{margin:0;background:#101c28;color:white;font-family:Arial;overflow:hidden}
-#game{height:100dvh;width:100vw;display:flex;flex-direction:column}
-header{height:48px;flex-shrink:0;display:flex;align-items:center;justify-content:space-around;background:#111d29;font-weight:bold;font-size:clamp(12px,2.5vw,20px)}
-canvas{width:100%;flex:1;min-height:0;display:block}
-#controls{height:125px;flex-shrink:0;background:#111d29;display:flex;align-items:center;justify-content:space-around;padding:8px;gap:8px}
-#stick{width:105px;height:105px;flex-shrink:0;border-radius:50%;background:#34495e;position:relative;border:4px solid #8295a8}
-#knob{width:43px;height:43px;border-radius:50%;background:#e8edf2;position:absolute;left:27px;top:27px}
-.actions{display:flex;gap:7px;justify-content:center;align-items:center;flex-wrap:wrap}
-button{border:0;border-radius:16px;background:#2464b5;color:white;font-weight:bold;padding:15px 13px;min-width:65px;font-size:clamp(11px,2vw,16px)}
-button:active{background:#e9a52e}
-#energy{position:absolute;left:12px;top:54px;background:#152638;padding:5px 9px;border-radius:10px;font-size:12px}
-#bar{width:95px;height:7px;background:#555;border-radius:8px;display:inline-block;overflow:hidden}
-#fill{height:100%;width:100%;background:#5cdb83}
-@media(orientation:portrait){
-#controls{height:135px}
-#stick{width:95px;height:95px}
-#knob{left:24px;top:24px}
-button{padding:12px 9px}
-}
-</style>
-</head>
-<body>
-<div id="game">
-<header>
-<span>RAIMON <b id="score">0 - 0</b> RIVAL</span>
-<span id="clock">00:00</span>
-<span>7 VS 7</span>
-</header>
-<div id="energy">RESISTENCIA <span id="bar"><span id="fill"></span></span></div>
-<canvas id="field"></canvas>
-<div id="controls">
-<div id="stick"><div id="knob"></div></div>
-<div class="actions">
-<button id="pass">PASE</button>
-<button id="shoot">TIRO</button>
-<button id="dribble">REGATE</button>
-<button id="switch">CAMBIAR</button>
-<button id="special">TÉCNICA</button>
-</div>
-</div>
-</div>
-<script>
-const canvas=document.getElementById("field");
-const ctx=canvas.getContext("2d");
-let W=0,H=0,seconds=0,frame=0;
-let players=[],selected=0;
-let stamina=100;
-let joy={x:0,y:0};
-let ball={x:0,y:0,vx:0,vy:0,owner:-1};
-let aiming=false,aim={x:1,y:0};
-let goals=[0,0];
-const blueFormation=[
- [.13,.50],[.27,.28],[.27,.72],
- [.43,.32],[.43,.68],[.59,.34],[.59,.66]
-];
-const redFormation=[
- [.87,.50],[.73,.28],[.73,.72],
- [.59,.32],[.59,.68],[.43,.34],[.43,.66]
-];
-function resize(){
- const r=canvas.getBoundingClientRect();
- const d=Math.min(devicePixelRatio||1,2);
- canvas.width=r.width*d;canvas.height=r.height*d;
- ctx.setTransform(d,0,0,d,0,0);
- W=r.width;H=r.height;
-}
-function setup(){
- players=[];
- for(let i=0;i<7;i++){
-  players.push({
-   x:W*blueFormation[i][0],y:H*blueFormation[i][1],
-   ax:blueFormation[i][0],ay:blueFormation[i][1],
-   team:0,n:i+1,speed:2.7,stamina:100
-  });
-  players.push({
-   x:W*redFormation[i][0],y:H*redFormation[i][1],
-   ax:redFormation[i][0],ay:redFormation[i][1],
-   team:1,n:i+1,speed:2.2,stamina:100
-  });
- }
- selected=3;
- ball={x:W*.50,y:H*.50,vx:0,vy:0,owner:0};
-}
-function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
-function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
-function moveToward(p,x,y,speed){
- const dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy);
- if(d>2){p.x+=dx/d*Math.min(speed,d);p.y+=dy/d*Math.min(speed,d)}
-}
-function field(){
- ctx.fillStyle="#25864a";ctx.fillRect(0,0,W,H);
- for(let i=0;i<8;i++){
-  ctx.fillStyle=i%2?"#25864a":"#2b9251";
-  ctx.fillRect(i*W/8,0,W/8,H);
- }
- ctx.strokeStyle="rgba(255,255,255,.85)";
- ctx.lineWidth=2.5;
- ctx.strokeRect(12,12,W-24,H-24);
- ctx.beginPath();ctx.moveTo(W/2,12);ctx.lineTo(W/2,H-12);ctx.stroke();
- ctx.beginPath();ctx.arc(W/2,H/2,Math.min(W,H)*.13,0,Math.PI*2);ctx.stroke();
- ctx.strokeRect(12,H*.27,W*.13,H*.46);
- ctx.strokeRect(W*.85,H*.27,W*.13,H*.46);
- ctx.strokeRect(2,H*.42,12,H*.16);
- ctx.strokeRect(W-14,H*.42,12,H*.16);
-}
 function update(){
  frame++;
- const p=players[selected*2];
+
+ const controlled=selected*2;
+ const p=players[controlled];
+ const blue=players.filter(q=>q.team===0);
+ const red=players.filter(q=>q.team===1);
+
+ // Movimiento del jugador controlado
  if(p){
   const running=Math.hypot(joy.x,joy.y)>.85&&stamina>0;
   const speed=running?4.1:2.6;
-  p.x+=joy.x*speed;p.y+=joy.y*speed;
-  p.x=clamp(p.x,20,W*.72);p.y=clamp(p.y,20,H-20);
+
+  p.x+=joy.x*speed;
+  p.y+=joy.y*speed;
+
+  p.x=clamp(p.x,20,W-20);
+  p.y=clamp(p.y,20,H-20);
+
   if(running)stamina=Math.max(0,stamina-.11);
   else stamina=Math.min(100,stamina+.055);
-  if(ball.owner===selected*2){
-   ball.x=p.x+12;ball.y=p.y;
+ }
+
+ // Identificar quién está más cerca del balón
+ const nearest=(team)=>team.reduce((best,q)=>
+  distance(q,ball)<distance(best,ball)?q:best
+ );
+
+ const blueNearest=nearest(blue);
+ const redNearest=nearest(red);
+
+ // IA de los compañeros azules
+ blue.forEach((q)=>{
+  if(q===p)return;
+
+  let tx=W*q.ax;
+  let ty=H*q.ay;
+
+  if(ball.owner>=0&&players[ball.owner]?.team===0){
+   // Apoyar el ataque y buscar espacios
+   tx+=W*.12;
+
+   if(q===blueNearest){
+    tx=ball.x+W*.09;
+    ty=ball.y;
+   }else{
+    ty+= (q.ay<.5?-1:1)*H*.035;
+   }
+  }
+  else if(ball.owner>=0&&players[ball.owner]?.team===1){
+   // Replegar y presionar al rival
+   if(q===blueNearest){
+    tx=ball.x+18;
+    ty=ball.y;
+   }else{
+    tx+=W*.035;
+   }
+  }
+  else{
+   // Balón libre: el más cercano va a buscarlo
+   if(q===blueNearest){
+    tx=ball.x;
+    ty=ball.y;
+   }
+  }
+
+  moveToward(q,clamp(tx,20,W-20),clamp(ty,20,H-20),1.7);
+ });
+
+ // IA de los rivales rojos
+ red.forEach((q)=>{
+  let tx=W*q.ax;
+  let ty=H*q.ay;
+
+  if(ball.owner>=0&&players[ball.owner]?.team===0){
+   // Un rival presiona, los demás cubren
+   if(q===redNearest){
+    tx=ball.x-15;
+    ty=ball.y;
+   }else{
+    tx-=W*.035;
+   }
+  }
+  else if(ball.owner>=0&&players[ball.owner]?.team===1){
+   // El rival que tiene el balón avanza hacia nuestra portería
+   if(players[ball.owner]===q){
+    tx=ball.x-W*.13;
+    ty=H*.5;
+   }else{
+    tx-=W*.06;
+   }
+  }
+  else{
+   // El rival más cercano disputa el balón
+   if(q===redNearest){
+    tx=ball.x;
+    ty=ball.y;
+   }
+  }
+
+  moveToward(q,clamp(tx,20,W-20),clamp(ty,20,H-20),1.6);
+ });
+
+ // Llevar el balón con su poseedor
+ if(ball.owner>=0){
+  const carrier=players[ball.owner];
+  if(carrier){
+   if(carrier.team===1){
+    moveToward(carrier,W*.18,H*.5,1.3);
+   }
+   ball.x=carrier.x+(carrier.team===0?12:-12);
+   ball.y=carrier.y;
   }
  }
- // Compañeros: mantienen la formación y apoyan al poseedor
- players.forEach((q,i)=>{
-  if(q.team!==0||i===selected*2)return;
-  let tx=W*q.ax,ty=H*q.ay;
-  if(ball.owner===selected*2){
-   tx+=W*.045;
-   if(i===10)ty=clamp(ball.y/H,.15,.85)*H;
-  }
-  moveToward(q,tx,ty,1.15);
- });
- // Rivales: el más cercano presiona; los demás cubren posiciones
- const opponents=players.filter(q=>q.team===1);
- let nearest=opponents.slice().sort((a,b)=>distance(a,ball)-distance(b,ball))[0];
- opponents.forEach(q=>{
-  let tx=W*q.ax,ty=H*q.ay;
-  if(q===nearest){tx=ball.x-12;ty=ball.y}
-  else if(ball.x>W*.52){tx-=W*.07}
-  moveToward(q,tx,ty,1.35);
- });
- // Balón
+
+ // Movimiento del balón libre
  if(ball.owner<0){
-  ball.x+=ball.vx;ball.y+=ball.vy;
-  ball.vx*=.985;ball.vy*=.985;
+  ball.x+=ball.vx;
+  ball.y+=ball.vy;
+  ball.vx*=.985;
+  ball.vy*=.985;
+
   if(ball.y<15||ball.y>H-15)ball.vy*=-.75;
   if(ball.x<15||ball.x>W-15)ball.vx*=-.75;
-  players.forEach((q,i)=>{
-   if(distance(q,ball)<15&&Math.hypot(ball.vx,ball.vy)<5){
-    if(q.team===0)ball.owner=i;
-    else {ball.vx=-2.5;ball.vy=(Math.random()-.5)*3}
+
+  if(Math.hypot(ball.vx,ball.vy)<5){
+   for(let i=0;i<players.length;i++){
+    const q=players[i];
+    if(distance(q,ball)<15){
+     ball.owner=i;
+     break;
+    }
    }
-  });
+  }
  }
- // El rival intenta avanzar cuando recupera el balón
- if(ball.owner>=0&&players[ball.owner]?.team===1){
-  const q=players[ball.owner];
-  moveToward(q,W*.18,H*.5,1.5);
-  ball.x=q.x-12;ball.y=q.y;
+
+ // Goles
+ if(ball.x<10){
+  goals[1]++;
+  resetBall();
  }
- if(ball.x<10){goals[1]++;resetBall()}
- if(ball.x>W-10){goals[0]++;resetBall()}
- document.getElementById("score").textContent=goals[0]+" - "+goals[1];
+ if(ball.x>W-10){
+  goals[0]++;
+  resetBall();
+ }
+
+ document.getElementById("score").textContent=
+  goals[0]+" - "+goals[1];
+
  document.getElementById("fill").style.width=stamina+"%";
 }
-function resetBall(){
- ball={x:W/2,y:H/2,vx:0,vy:0,owner:-1};
- players.forEach((p,i)=>{p.x=W*(p.team?redFormation[i>>1][0]:blueFormation[i>>1][0]);p.y=H*(p.team?redFormation[i>>1][1]:blueFormation[i>>1][1])});
-}
-function drawPlayer(p,i){
- ctx.fillStyle=p.team?"#df4545":"#1689f5";
- ctx.beginPath();ctx.arc(p.x,p.y,11,0,Math.PI*2);ctx.fill();
- ctx.strokeStyle="white";ctx.lineWidth=2;ctx.stroke();
- ctx.fillStyle="white";ctx.font="bold 11px Arial";
- ctx.textAlign="center";ctx.fillText(p.n,p.x,p.y+4);
- if(i===selected*2){
-  ctx.strokeStyle="#ffe66d";ctx.lineWidth=3;
-  ctx.beginPath();ctx.arc(p.x,p.y,17,0,Math.PI*2);ctx.stroke();
- }
-}
-function draw(){
- update();field();
- players.forEach(drawPlayer);
- ctx.fillStyle="white";ctx.beginPath();
- ctx.arc(ball.x,ball.y,7,0,Math.PI*2);ctx.fill();
- ctx.strokeStyle="#222";ctx.stroke();
- if(aiming){
-  const p=players[selected*2];
-  ctx.strokeStyle="#ffe66d";ctx.lineWidth=3;
-  ctx.beginPath();ctx.moveTo(p.x,p.y);
-  ctx.lineTo(p.x+aim.x*65,p.y+aim.y*65);ctx.stroke();
- }
- requestAnimationFrame(draw);
-}
-function kick(power){
- const p=players[selected*2];
- if(!p)return;
- let dx=aim.x,dy=aim.y;
- if(Math.hypot(joy.x,joy.y)>.2){dx=joy.x;dy=joy.y}
- const d=Math.hypot(dx,dy)||1;
- ball.owner=-1;ball.x=p.x+dx/d*17;ball.y=p.y+dy/d*17;
- ball.vx=dx/d*power;ball.vy=dy/d*power;
-}
-function passBall(){
- const p=players[selected*2];
- const mates=players.filter((q,i)=>q.team===0&&i!==selected*2);
- let target=mates.sort((a,b)=>{
-  const da=distance(a,p),db=distance(b,p);
-  return da-db;
- })[0];
- if(!target){kick(5);return}
- const dx=target.x-p.x,dy=target.y-p.y,d=Math.hypot(dx,dy)||1;
- ball.owner=-1;ball.x=p.x;ball.y=p.y;
- ball.vx=dx/d*6;ball.vy=dy/d*6;
-}
-document.getElementById("pass").addEventListener("pointerdown",e=>{e.preventDefault();passBall()});
-document.getElementById("shoot").addEventListener("pointerdown",e=>{e.preventDefault();kick(10)});
-document.getElementById("dribble").addEventListener("pointerdown",e=>{
- e.preventDefault();const p=players[selected*2];
- if(p){p.x+=joy.x*25;p.y+=joy.y*25}
-});
-document.getElementById("special").addEventListener("pointerdown",e=>{e.preventDefault();kick(14)});
-document.getElementById("switch").addEventListener("pointerdown",e=>{
- e.preventDefault();selected=(selected+1)%7;
-});
-const stick=document.getElementById("stick");
-const knob=document.getElementById("knob");
-let dragging=false;
-function moveStick(e){
- const r=stick.getBoundingClientRect();
- let x=e.clientX-r.left-r.width/2;
- let y=e.clientY-r.top-r.height/2;
- const d=Math.hypot(x,y),max=32;
- if(d>max){x=x/d*max;y=y/d*max}
- joy={x:x/max,y:y/max};
- knob.style.left=(27+x)+"px";knob.style.top=(27+y)+"px";
-}
-stick.addEventListener("pointerdown",e=>{
- dragging=true;stick.setPointerCapture(e.pointerId);moveStick(e)
-});
-stick.addEventListener("pointermove",e=>{if(dragging)moveStick(e)});
-function release(){
- dragging=false;joy={x:0,y:0};knob.style.left="27px";knob.style.top="27px";
-}
-stick.addEventListener("pointerup",release);
-stick.addEventListener("pointercancel",release);
-setInterval(()=>{
- seconds++;
- document.getElementById("clock").textContent=
- String(Math.floor(seconds/60)).padStart(2,"0")+":"+
- String(seconds%60).padStart(2,"0");
-},1000);
-resize();setup();draw();
-window.addEventListener("resize",()=>{resize();setup()});
-</script>
-</body>
-</html>
