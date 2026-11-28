@@ -55,7 +55,7 @@ const ctx=canvas.getContext("2d");
 
 let W=0,H=0,seconds=0,stamina=100;
 let players=[],selected=3,joy={x:0,y:0};
-let goals=[0,0],lastGoal=0;
+let goals=[0,0],lastGoal=0,aiPassCooldown=0,lastObservedOwner=-1;
 
 let ball={x:0,y:0,vx:0,vy:0,owner:-1};
 
@@ -159,73 +159,90 @@ function drawField(){
  ctx.strokeRect(W-14,H*.42,12,H*.16);
 }
 
+function closestBlueToBall(){
+ const list=players.map((p,i)=>({p,i})).filter(x=>x.p.team===0);
+ return list.reduce((a,b)=>distance(a.p,ball)<distance(b.p,ball)?a:b).i;
+}
 function updateAI(step){
+ aiPassCooldown=Math.max(0,aiPassCooldown-step);
  const owner=ball.owner>=0?players[ball.owner]:null;
- const blueChaser=nearestPlayer(0),redChaser=nearestPlayer(1);
+ const blueChaser=closestBlueToBall();
+ const redChaser=players.map((p,i)=>({p,i})).filter(x=>x.p.team===1).reduce((a,b)=>distance(a.p,ball)<distance(b.p,ball)?a:b).i;
  players.forEach((p,i)=>{
   if(i===selected*2)return;
-  const blue=p.team===0,mateBall=owner&&owner.team===p.team,rivalBall=owner&&owner.team!==p.team;
+  const blue=p.team===0,dir=blue?1:-1;
   let tx=W*p.ax,ty=H*p.ay;
   if(!owner){
-   if(p===blueChaser||p===redChaser){tx=ball.x;ty=ball.y;}
-   else{tx+=(blue?1:-1)*W*.012;ty+=(ball.y-H*.5)*.06;}
-  }else if(rivalBall){
+   if(i===(blue?blueChaser:redChaser)){tx=ball.x;ty=ball.y;}
+   else {tx+=dir*W*.018;ty+=(ball.y-H*.5)*.045;}
+  }else if(owner.team!==p.team){
    const chaser=blue?blueChaser:redChaser;
-   if(p===chaser){tx=ball.x+(blue?20:-20);ty=ball.y;}
-   else{tx+=(blue?-1:1)*W*.012;ty+=(ball.y-H*p.ay)*.06;}
-  }else if(mateBall&&p!==owner){
-   const dir=blue?1:-1;
-   tx=owner.x+dir*W*(.055+.035*(1-p.ax));
-   ty=H*p.ay+(ball.y-H*.5)*.08;
-   if(Math.abs(ty-owner.y)<H*.10)ty+=p.ay<.5?-H*.10:H*.10;
+   if(i===chaser){tx=ball.x+(blue?-15:15);ty=ball.y;}
+   else {tx+=dir*W*.012;ty+=(ball.y-H*p.ay)*.04;}
+  }else if(i!==ball.owner){
+   tx=owner.x+dir*W*.075;
+   ty=H*p.ay+(ball.y-H*.5)*.045;
+   if(Math.abs(ty-owner.y)<H*.09)ty+=p.ay<.5?-H*.10:H*.10;
   }
-  moveToward(p,clamp(tx,22,W-22),clamp(ty,22,H-22),(blue?.85:.9)*step);
+  moveToward(p,clamp(tx,22,W-22),clamp(ty,22,H-22),(blue?1.45:1.5)*step);
  });
+ // La IA rival avanza con el balón, pero no corre indefinidamente: busca pase.
+ if(owner&&owner.team===1){
+  const carrier=owner;
+  const goalX=W*.12;
+  const targetX=Math.max(W*.20,goalX+W*.08);
+  moveToward(carrier,targetX,clamp(H*.5+(H*.5-ball.y)*.18,H*.30,H*.70),.95*step);
+  const mates=players.filter(q=>q.team===1&&q!==carrier);
+  const forward=mates.filter(q=>q.x<carrier.x-W*.035).sort((a,b)=>distance(a,carrier)-distance(b,carrier));
+  if(aiPassCooldown<=0&&forward.length&& (carrier.x< W*.48 || distance(carrier,players[redChaser])<1)){
+   const target=forward[0],dx=target.x-carrier.x,dy=target.y-carrier.y,d=Math.hypot(dx,dy)||1;
+   ball.owner=-1;ball.x=carrier.x-12;ball.y=carrier.y;
+   ball.vx=dx/d*4.2;ball.vy=dy/d*4.2;aiPassCooldown=95;
+  }
+ }
 }
 function update(step){
  const controlled=players[selected*2];
  if(controlled){
   const magnitude=Math.hypot(joy.x,joy.y);
-  const running=magnitude>.85&&stamina>0;
-  const speed=running?2.0:1.25;
+  const running=magnitude>.82&&stamina>0;
+  const speed=running?1.35:0.9;
   controlled.x=clamp(controlled.x+joy.x*speed*step,20,W-20);
   controlled.y=clamp(controlled.y+joy.y*speed*step,20,H-20);
-  if(running)stamina=Math.max(0,stamina-.055*step);
-  else stamina=Math.min(100,stamina+.035*step);
-  if(ball.owner===selected*2){
-   ball.x=controlled.x+joy.x*12;
-   ball.y=controlled.y+joy.y*12;
-  }
+  if(running)stamina=Math.max(0,stamina-.045*step);
+  else stamina=Math.min(100,stamina+.07*step);
+  if(ball.owner===selected*2){ball.x=controlled.x+joy.x*12;ball.y=controlled.y+joy.y*12;}
  }
  updateAI(step);
-
  if(ball.owner>=0){
   const carrier=players[ball.owner];
   if(carrier){
-   if(ball.owner!==selected*2){
-    const dir=carrier.team===0?1:-1;
-    ball.x=carrier.x+dir*12;ball.y=carrier.y;
-   }
-   if(carrier.team===1)moveToward(carrier,Math.max(24,W*.16),H*.5,.65*step);
+   if(ball.owner!==selected*2){const dir=carrier.team===0?1:-1;ball.x=carrier.x+dir*12;ball.y=carrier.y;}
   }else ball.owner=-1;
  }else{
   ball.x+=ball.vx*step;ball.y+=ball.vy*step;
-  const friction=Math.pow(.992,step);
-  ball.vx*=friction;ball.vy*=friction;
-  if(ball.y<15||ball.y>H-15)ball.vy*=-.72;
+  const friction=Math.pow(.985,step);ball.vx*=friction;ball.vy*=friction;
+  if(ball.y<15||ball.y>H-15)ball.vy*=-.65;
   ball.y=clamp(ball.y,15,H-15);
   if(ball.x<15||ball.x>W-15){
    if(ball.y>H*.42&&ball.y<H*.58&&Date.now()-lastGoal>1200){
     if(ball.x<15)goals[1]++;else goals[0]++;
     lastGoal=Date.now();resetBall();
-   }else{ball.vx*=-.72;ball.x=clamp(ball.x,16,W-16);}
+   }else{ball.vx*=-.65;ball.x=clamp(ball.x,16,W-16);}
   }
-  if(Math.hypot(ball.vx,ball.vy)<2.2){
-   let nearest=-1,best=17;
+  if(Math.hypot(ball.vx,ball.vy)<1.35){
+   let nearest=-1,best=19;
    players.forEach((q,i)=>{const d=distance(q,ball);if(d<best){best=d;nearest=i;}});
    if(nearest>=0){ball.owner=nearest;ball.vx=0;ball.vy=0;}
   }
  }
+ // Cambio automático: al perder la posesión o quedar el balón libre, selecciona al azul más cercano.
+ if(ball.owner>=0&&players[ball.owner]?.team===1){
+  selected=closestBlueToBall();
+ }else if(ball.owner<0){
+  selected=closestBlueToBall();
+ }
+ lastObservedOwner=ball.owner;
  document.getElementById("score").textContent=goals[0]+" - "+goals[1];
  document.getElementById("shoot").textContent=ball.owner===selected*2?"TIRO":"ENTRADA";
  document.getElementById("fill").style.width=stamina+"%";
