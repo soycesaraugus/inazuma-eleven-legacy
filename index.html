@@ -58,6 +58,7 @@ let players=[],selected=3,joy={x:0,y:0};
 let goals=[0,0],lastGoal=0,aiPassCooldown=0,lastObservedOwner=-1;
 
 let ball={x:0,y:0,vx:0,vy:0,owner:-1};
+let pickupLock=0,lastKicker=-1;
 
 const blueFormation=[
  [.12,.50],[.27,.27],[.27,.73],
@@ -111,7 +112,8 @@ function resetBall(){
  players.forEach(p=>{const f=p.team===0?blueFormation:redFormation;const i=p.n-1;p.x=W*f[i][0];p.y=H*f[i][1];});
  selected=3;
  const kickoff=players[selected*2];
- ball={x:kickoff.x+12,y:kickoff.y,vx:0,vy:0,owner:selected*2};
+ ball={x:kickoff.x+19,y:kickoff.y,vx:0,vy:0,owner:selected*2};
+ pickupLock=0;lastKicker=-1;
 }
 function moveToward(p,x,y,speed){
  const dx=x-p.x;
@@ -196,8 +198,8 @@ function updateAI(step){
   const forward=mates.filter(q=>q.x<carrier.x-W*.035).sort((a,b)=>distance(a,carrier)-distance(b,carrier));
   if(aiPassCooldown<=0&&forward.length&& (carrier.x< W*.48 || distance(carrier,players[redChaser])<1)){
    const target=forward[0],dx=target.x-carrier.x,dy=target.y-carrier.y,d=Math.hypot(dx,dy)||1;
-   ball.owner=-1;ball.x=carrier.x-12;ball.y=carrier.y;
-   ball.vx=dx/d*4.2;ball.vy=dy/d*4.2;aiPassCooldown=95;
+   ball.owner=-1;ball.x=carrier.x-23;ball.y=carrier.y;
+   ball.vx=dx/d*5.5;ball.vy=dy/d*5.5;lastKicker=players.indexOf(carrier);pickupLock=20;aiPassCooldown=95;
   }
  }
 }
@@ -211,16 +213,17 @@ function update(step){
   controlled.y=clamp(controlled.y+joy.y*speed*step,20,H-20);
   if(running)stamina=Math.max(0,stamina-.045*step);
   else stamina=Math.min(100,stamina+.07*step);
-  if(ball.owner===selected*2){ball.x=controlled.x+joy.x*12;ball.y=controlled.y+joy.y*12;}
+  if(ball.owner===selected*2){const m=Math.hypot(joy.x,joy.y);const dx=m>.15?joy.x/m:1;const dy=m>.15?joy.y/m:0;ball.x=controlled.x+dx*18;ball.y=controlled.y+dy*18;}
  }
  updateAI(step);
  if(ball.owner>=0){
   const carrier=players[ball.owner];
   if(carrier){
-   if(ball.owner!==selected*2){const dir=carrier.team===0?1:-1;ball.x=carrier.x+dir*12;ball.y=carrier.y;}
+   if(ball.owner!==selected*2){const dir=carrier.team===0?1:-1;ball.x=carrier.x+dir*18;ball.y=carrier.y;}
   }else ball.owner=-1;
  }else{
   ball.x+=ball.vx*step;ball.y+=ball.vy*step;
+  pickupLock=Math.max(0,pickupLock-step);
   const friction=Math.pow(.985,step);ball.vx*=friction;ball.vy*=friction;
   if(ball.y<15||ball.y>H-15)ball.vy*=-.65;
   ball.y=clamp(ball.y,15,H-15);
@@ -230,10 +233,10 @@ function update(step){
     lastGoal=Date.now();resetBall();
    }else{ball.vx*=-.65;ball.x=clamp(ball.x,16,W-16);}
   }
-  if(Math.hypot(ball.vx,ball.vy)<1.35){
-   let nearest=-1,best=19;
-   players.forEach((q,i)=>{const d=distance(q,ball);if(d<best){best=d;nearest=i;}});
-   if(nearest>=0){ball.owner=nearest;ball.vx=0;ball.vy=0;}
+  if(pickupLock<=0&&Math.hypot(ball.vx,ball.vy)<1.5){
+   let nearest=-1,best=15;
+   players.forEach((q,i)=>{if(i===lastKicker&&pickupLock>0)return;const d=distance(q,ball);if(d<best){best=d;nearest=i;}});
+   if(nearest>=0){ball.owner=nearest;ball.vx=0;ball.vy=0;lastKicker=-1;}
   }
  }
  // Cambio automático: al perder la posesión o quedar el balón libre, selecciona al azul más cercano.
@@ -289,8 +292,9 @@ function shoot(power){
  if(Math.hypot(dx,dy)<.2){dx=1;dy=(H/2-p.y)/Math.max(H,1);}
  const d=Math.hypot(dx,dy)||1;
  ball.owner=-1;
- ball.x=p.x+dx/d*16;ball.y=p.y+dy/d*16;
- ball.vx=dx/d*(power*.62);ball.vy=dy/d*(power*.62);
+ ball.x=p.x+dx/d*23;ball.y=p.y+dy/d*23;
+ ball.vx=dx/d*(power*.82);ball.vy=dy/d*(power*.82);
+ lastKicker=selected*2;pickupLock=20;
 }
 
 function tackle(){
@@ -328,7 +332,9 @@ function passBall(){
  if(!target)return;
  const dx=target.x-ball.x,dy=target.y-ball.y,d=Math.hypot(dx,dy)||1;
  ball.owner=-1;
- ball.vx=dx/d*6.2;ball.vy=dy/d*6.2;
+ ball.x=p.x+dx/d*23;ball.y=p.y+dy/d*23;
+ ball.vx=dx/d*7.4;ball.vy=dy/d*7.4;
+ lastKicker=selected*2;pickupLock=20;
 }
 function bind(id,fn){
  document.getElementById(id).addEventListener("pointerdown",e=>{
@@ -345,7 +351,7 @@ bind("dribble",()=>{
  if(!p||ball.owner!==selected*2)return;
  if(Math.hypot(joy.x,joy.y)>.08){
   p.x=clamp(p.x+joy.x*20,20,W-20);p.y=clamp(p.y+joy.y*20,20,H-20);
-  ball.x=p.x+joy.x*13;ball.y=p.y+joy.y*13;
+  ball.x=p.x+joy.x*18;ball.y=p.y+joy.y*18;
  }
 });
 
