@@ -208,7 +208,7 @@ function beginRestart(type,team,x,y){
  keeperHands=-1;keeperTime=0;charge={type:null,start:0};
  ball={x:restart.x,y:restart.y,vx:0,vy:0,owner:-1};
  passTarget=-1;pickupLock=999;receiverChoice=0;aiRestartDelay=45;
- if(team===0)selected=i/2;
+ // El ejecutor del saque no cambia al jugador que controla el usuario.
 }
 function executeRestart(long=false){
  if(!restart)return;
@@ -243,9 +243,20 @@ function updateAI(step){
   if(p.n===1){
    if(i===ball.owner||i===keeperHands||(restart&&i===restart.executor))return;
    const goalX=blue?W*.105:W*.895;
-   const threat=blue?ball.x<W*.36:ball.x>W*.64;
-   const depth=threat?(blue?W*.045:-W*.045):0;
-   moveToward(p,goalX+depth,clamp(ball.y,H*.34,H*.66),1.45*step);
+   const enemy=owner&&owner.team!==p.team;
+   const inBox=enemy&&(blue?owner.x<W*.27:owner.x>W*.73)&&Math.abs(owner.y-p.y)<H*.30;
+   if(inBox){
+    // El portero sale a achicar cuando el atacante entra en su área.
+    moveToward(p,owner.x+(blue?W*.025:-W*.025),owner.y,2.0*step);
+    if(distance(p,owner)<23&&ball.owner>=0){
+     const chance=Math.random()<.045*step;
+     if(chance){receiveBall(i,owner.team);ball.x=p.x+(blue?18:-18);ball.y=p.y;}
+    }
+   }else{
+    const threat=blue?ball.x<W*.36:ball.x>W*.64;
+    const depth=threat?(blue?W*.045:-W*.045):0;
+    moveToward(p,goalX+depth,clamp(ball.y,H*.34,H*.66),1.45*step);
+   }
    return;
   }
   if(blue&&i===selected*2)return;
@@ -266,12 +277,17 @@ function updateAI(step){
   }
   if(!blue){
    const mark=players[(p.n-1)*2];
-   if(mark){
+   const rivalCarrier=owner&&owner.team===0?owner:null;
+   const distanceToCarrier=rivalCarrier?distance(p,rivalCarrier):Infinity;
+   // Solo los dos defensores más cercanos persiguen; el resto protege su zona.
+   const redDefenders=players.map((q,j)=>({q,j})).filter(v=>v.q.team===1&&v.q.n!==1);
+   const pressers=redDefenders.slice().sort((a,b)=>distance(a.q,rivalCarrier||ball)-distance(b.q,rivalCarrier||ball)).slice(0,2).map(v=>v.j);
+   if(rivalCarrier&&pressers.includes(i)){
+    tx=rivalCarrier.x+W*.035;ty=rivalCarrier.y+(p.n%2===0?-18:18);
+   }else if(mark){
     const goalX=W*.91;
-    const marking=clamp(mark.x+(goalX-mark.x)*.22,W*.30,W*.82);
-    // Marcaje con distancia: el defensor conserva su zona y no abandona el centro.
-    tx=p.n===4||p.n===5?clamp(marking,W*.43,W*.57):marking;
-    ty=clamp(mark.y+(p.n%2===0?-18:18),H*.18,H*.82);
+    tx=clamp(mark.x+(goalX-mark.x)*.34,W*.32,W*.78);
+    ty=clamp(H*(p.n===4?.40:p.n===5?.60:mark.ay),H*.16,H*.84);
    }
   }
   if(blue){
@@ -281,6 +297,11 @@ function updateAI(step){
    if(!owner&&i===redChaser){tx=ball.x+W*.018;ty=ball.y;}
    if(owner&&owner.team===0&&i===redChaser){tx=owner.x+W*.10;ty=owner.y+(p.n%2===0?-34:34);}
    if(owner&&owner.team===1&&p.n>=4){tx-=W*.025;ty+=(owner.y-p.y)*.10;}
+  }
+  if(restart&&restart.team!==p.team&&Math.hypot(p.x-restart.x,p.y-restart.y)<58){
+   // En saques de banda y de puerta, el rival respeta la distancia y no bloquea al ejecutor.
+   const awayX=p.x<restart.x?-1:1;
+   tx=restart.x+awayX*68;ty=restart.y+(p.y<restart.y?-30:30);
   }
   if(restart&&restart.type==="corner"&&p.n>=6){if(p.team!==restart.team){tx=restart.x+(restart.team===0?W*.12:-W*.12);ty=clamp(H*.5+(p.n%2===0?-1:1)*H*.13,25,H-25);}else{tx=clamp(restart.x+(restart.team===0?-W*.16:W*.16),25,W-25);ty=clamp(H*.5+(p.n%2===0?-1:1)*H*.18,25,H-25);}}
   moveToward(p,clamp(tx,22,W-22),clamp(ty,22,H-22),(blue?1.45:1.65)*step);
@@ -325,7 +346,7 @@ function update(step){
  if(restart){restart.time-=dt;aiRestartDelay-=step;if(restart.team===1&&(aiRestartDelay<=0||restart.time<=0))executeRestart(restart.type==="goalKick"||Math.random()<.38);else if(restart.team===0&&restart.time<=0)executeRestart(false);}
  if(keeperHands>=0){keeperTime-=dt;const keeper=players[keeperHands];if(keeper&&keeper.team===1&&keeperTime<=6.8){const nearby=players.filter(p=>p.team===0&&p.n!==1).reduce((m,p)=>Math.min(m,distance(p,keeper)),Infinity);const mate=targetMate(1,keeperHands,0);if(nearby<65)keeperAction("shoot");else if(mate&&distance(mate,keeper)<H*.24)keeperAction("pass");else keeperAction(Math.random()<.5?"dribble":"shoot");}else if(keeperTime<=0)keeperAction("pass");}
  const controlled=players[selected*2];
- if(controlled&&keeperHands!==selected*2){
+ if(controlled&&keeperHands!==selected*2&&!(restart&&restart.team===0&&restart.executor===selected*2)){
   const magnitude=Math.hypot(joy.x,joy.y);
   const running=magnitude>.82&&stamina>0;
   const speed=running?1.35:0.9;
@@ -358,7 +379,7 @@ function update(step){
   const friction=Math.pow(.985,step);ball.vx*=friction;ball.vy*=friction;
   if(ball.y<12||ball.y>H-12){beginRestart("throwIn",1-lastTouchTeam,ball.x,ball.y<12?14:H-14);return;}
   if(ball.x<15||ball.x>W-15){
-   if(ball.y>H*.42&&ball.y<H*.58&&Date.now()-lastGoal>1200){
+   if(ball.y>H*.34&&ball.y<H*.66&&Date.now()-lastGoal>1200){
     if(ball.x<15)goals[1]++;else goals[0]++;
     lastGoal=Date.now();resetBall();
    }else{const atLeft=ball.x<15;const defending=atLeft?0:1;const corner=lastTouchTeam===defending;beginRestart(corner?"corner":"goalKick",corner?1-defending:defending,atLeft?16:W-16,corner?(ball.y<H/2?16:H-16):H/2);return;}
