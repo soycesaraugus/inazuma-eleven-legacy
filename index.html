@@ -17,7 +17,7 @@ canvas{width:100%;flex:1;min-height:0;display:block}
 .actions{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap}
 button{border:0;border-radius:13px;background:#2464b5;color:white;font-weight:bold;padding:13px 10px;min-width:58px;font-size:clamp(10px,2vw,15px)}
 button:active{background:#e9a52e}
-#energy{position:absolute;left:10px;top:49px;background:#152638;padding:5px 8px;border-radius:9px;font-size:11px}
+#energy{position:absolute;left:10px;top:49px;background:#152638;padding:5px 8px;border-radius:9px;font-size:11px}\n#chargeDisplay{display:none;position:absolute;left:50%;bottom:136px;transform:translateX(-50%);z-index:5;width:min(230px,62vw);padding:7px 10px;border-radius:12px;background:#142638;border:1px solid #8da4bc;color:white;font-size:12px;font-weight:bold;text-align:center}\n#chargeTrack{display:block;height:9px;margin-top:5px;background:#46566a;border-radius:8px;overflow:hidden}\n#chargeFill{display:block;width:0;height:100%;background:#f4c542;border-radius:8px}
 #bar{width:90px;height:7px;background:#555;border-radius:8px;display:inline-block;overflow:hidden}
 #fill{height:100%;width:100%;background:#5cdb83;display:block}
 @media(orientation:portrait){
@@ -36,6 +36,7 @@ button{padding:11px 8px;min-width:55px}
 <span>7 VS 7</span>
 </header>
 <div id="energy">RESISTENCIA <span id="bar"><span id="fill"></span></span></div>
+<div id="chargeDisplay"><span id="chargeLabel">POTENCIA</span><span id="chargeTrack"><span id="chargeFill"></span></span></div>
 <canvas id="field"></canvas>
 <div id="controls">
 <div id="stick"><div id="knob"></div></div>
@@ -58,7 +59,7 @@ let players=[],selected=3,joy={x:0,y:0};
 let goals=[0,0],lastGoal=0,aiPassCooldown=0,lastObservedOwner=-1;
 
 let ball={x:0,y:0,vx:0,vy:0,owner:-1};
-let pickupLock=0,lastKicker=-1,passTarget=-1,passFrames=0;
+let pickupLock=0,lastKicker=-1,passTarget=-1,passFrames=0,redPossessionFrames=0;
 let charge={type:null,start:0};
 
 const blueFormation=[
@@ -164,12 +165,12 @@ function drawField(){
 
 function closestBlueToBall(){
  const list=players.map((p,i)=>({p,i})).filter(x=>x.p.team===0);
- return list.reduce((a,b)=>distance(a.p,ball)<distance(b.p,ball)?a:b).i;
+ return list.reduce((a,b)=>distance(a.p,ball)<distance(b.p,ball)?a:b).i/2;
 }
 function updateAI(step){
  aiPassCooldown=Math.max(0,aiPassCooldown-step);
  const owner=ball.owner>=0?players[ball.owner]:null;
- const blueChaser=closestBlueToBall();
+ const blueChaser=closestBlueToBall()*2;
  const redChaser=players.map((p,i)=>({p,i})).filter(x=>x.p.team===1&&x.p.n!==1).reduce((a,b)=>distance(a.p,ball)<distance(b.p,ball)?a:b).i;
  const bx=clamp((ball.x-W*.5)/(W*.5),-1,1),by=clamp((ball.y-H*.5)/(H*.5),-1,1);
  players.forEach((p,i)=>{
@@ -204,25 +205,40 @@ function updateAI(step){
   moveToward(p,clamp(tx,22,W-22),clamp(ty,22,H-22),(blue?1.3:1.5)*step);
  });
  if(owner&&owner.team===1){
-  // El portador progresa con control; sus compañeros se abren para ofrecer líneas de pase.
-  moveToward(owner,Math.max(W*.18,owner.x-W*.045),clamp(H*.5+(H*.5-ball.y)*.10,H*.30,H*.70),.8*step);
-  const mates=players.filter(q=>q.team===1&&q!==owner&&q.n!==1);
-  const options=mates.map(q=>{
-   const nearestBlue=players.filter(z=>z.team===0).reduce((m,z)=>Math.min(m,distance(q,z)),Infinity);
-   const forward=owner.x-q.x;
-   const lateral=Math.abs(q.y-owner.y);
-   const score=forward*.75+Math.min(nearestBlue,W*.25)*.35-lateral*.12-distance(q,owner)*.10;
-   return {q,score,forward};
-  }).filter(v=>v.q.x<owner.x+W*.025&&distance(v.q,owner)<W*.58)
-    .sort((x,y)=>y.score-x.score);
-  const pressured=players.some(q=>q.team===0&&distance(q,owner)<W*.13);
-  if(aiPassCooldown<=0&&options.length&&(pressured||owner.x<W*.58||Math.random()<.003)){
-   const target=options[0].q,dx=target.x-owner.x,dy=target.y-owner.y,d=Math.hypot(dx,dy)||1;
-   ball.owner=-1;ball.x=owner.x-21;ball.y=owner.y;
-   ball.vx=dx/d*4.5;ball.vy=dy/d*4.5;
-   lastKicker=players.indexOf(owner);pickupLock=14;passTarget=-1;aiPassCooldown=85;
+  redPossessionFrames+=step;
+  const carrier=owner;
+  moveToward(carrier,Math.max(W*.13,carrier.x-W*.045),clamp(H*.5+(H*.5-ball.y)*.08,H*.28,H*.72),.85*step);
+  const blueNear=players.filter(q=>q.team===0).reduce((m,q)=>Math.min(m,distance(q,carrier)),Infinity);
+  const shotLane=Math.abs(carrier.y-H*.5)<H*.19;
+  // Si está cerca del área y tiene espacio, dispara hacia la portería izquierda.
+  if(carrier.x<W*.34&&shotLane&&blueNear>27&&aiPassCooldown<=0){
+   const dy=clamp((H*.5-carrier.y)/Math.max(H*.5,1),-.35,.35);
+   ball.owner=-1;ball.x=carrier.x-22;ball.y=carrier.y;
+   ball.vx=-8.5;ball.vy=dy*3.2;
+   lastKicker=players.indexOf(carrier);pickupLock=20;passTarget=-1;
+   aiPassCooldown=100;redPossessionFrames=0;
+  }else{
+   const mates=players.filter(q=>q.team===1&&q!==carrier&&q.n!==1);
+   const candidates=mates.map(q=>{
+    const closestBlue=players.filter(z=>z.team===0).reduce((m,z)=>Math.min(m,distance(q,z)),Infinity);
+    const forward=carrier.x-q.x;
+    const open=closestBlue>34?1:0;
+    const lanePenalty=Math.abs(q.y-carrier.y)*.12;
+    const distancePenalty=distance(q,carrier)*.10;
+    return {q,score:forward*.75+Math.min(closestBlue,160)*.55+open*28-lanePenalty-distancePenalty};
+   }).filter(v=>v.q.x<carrier.x+W*.10&&distance(v.q,carrier)<W*.62)
+     .sort((a,b)=>b.score-a.score);
+   const pressured=blueNear<W*.16;
+   if(aiPassCooldown<=0&&candidates.length&&(pressured||redPossessionFrames>65||carrier.x<W*.57)){
+    const target=candidates[0].q,dx=target.x-carrier.x,dy=target.y-carrier.y,d=Math.hypot(dx,dy)||1;
+    ball.owner=-1;ball.x=carrier.x-22;ball.y=carrier.y;
+    ball.vx=dx/d*5.2;ball.vy=dy/d*5.2;
+    lastKicker=players.indexOf(carrier);pickupLock=18;passTarget=-1;
+    aiPassCooldown=80;redPossessionFrames=0;
+   }
   }
- }
+ }else redPossessionFrames=0;
+
 }
 function update(step){
  const controlled=players[selected*2];
@@ -275,17 +291,17 @@ function update(step){
   if(ball.owner<0&&passTarget<0&&pickupLock<=0&&Math.hypot(ball.vx,ball.vy)<1.5){
    let nearest=-1,best=15;
    players.forEach((q,i)=>{if(i===lastKicker&&pickupLock>0)return;const d=distance(q,ball);if(d<best){best=d;nearest=i;}});
-   if(nearest>=0){ball.owner=nearest;ball.vx=0;ball.vy=0;lastKicker=-1;passTarget=-1;if(nearest%2===0)selected=nearest/2;}
+   if(nearest>=0){ball.owner=nearest;ball.vx=0;ball.vy=0;lastKicker=-1;passTarget=-1;if(nearest%2===0)selected=nearest/2;else selected=closestBlueToBall();}
   }
  }
  // Cambio automático: al perder la posesión o quedar el balón libre, selecciona al azul más cercano.
  if(ball.owner!==lastObservedOwner&&ball.owner>=0&&players[ball.owner]?.team===1)selected=closestBlueToBall();
- if(selected<0||selected>6)selected=closestBlueToBall();
+ if(!Number.isInteger(selected)||selected<0||selected>6)selected=closestBlueToBall();
  lastObservedOwner=ball.owner;
  document.getElementById("score").textContent=goals[0]+" - "+goals[1];
  document.getElementById("shoot").textContent=ball.owner===selected*2?"TIRO":"ENTRADA";
  document.getElementById("fill").style.width=stamina+"%";
- if(charge.type){const pct=Math.min(100,Math.round((performance.now()-charge.start)/1100*100));document.getElementById(charge.type).textContent=(charge.type==="pass"?"PASE ":"TIRO ")+pct+"%";}
+ const meter=document.getElementById("chargeDisplay");if(charge.type){const pct=Math.min(100,Math.round((performance.now()-charge.start)/1100*100));meter.style.display="block";document.getElementById("chargeLabel").textContent=(charge.type==="pass"?"CARGANDO PASE ":"CARGANDO TIRO ")+pct+"%";document.getElementById("chargeFill").style.width=pct+"%";}else{meter.style.display="none";}
 }
 function drawPlayer(p,i){
  ctx.fillStyle=p.team===0?"#1689f5":"#df4545";
@@ -395,7 +411,7 @@ function releaseCharge(){
  const type=charge.type;charge={type:null,start:0};
  if(type==="pass")passBall(power);
  else shoot(4+held*10);
- document.getElementById(type).textContent=type==="pass"?"PASE":"TIRO";
+ document.getElementById("chargeDisplay").style.display="none";
 }
 function bindCharge(id,type){
  const el=document.getElementById(id);
