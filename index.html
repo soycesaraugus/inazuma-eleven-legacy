@@ -304,7 +304,7 @@ function updateAI(step){
 function update(step){
  const dt=step/60;
  if(restart){restart.time-=dt;aiRestartDelay-=step;if(restart.team===1&&(aiRestartDelay<=0||restart.time<=0))executeRestart(Math.random()<.38);else if(restart.team===0&&restart.time<=0)executeRestart(false);}
- if(keeperHands>=0){keeperTime-=dt;if((players[keeperHands].team===1&&keeperTime<6.8)||keeperTime<=0)keeperAction(keeperTime<3?"shoot":"pass");}
+ if(keeperHands>=0){keeperTime-=dt;const keeper=players[keeperHands];if(keeper&&keeper.team===1&&keeperTime<=6.8){const nearby=players.filter(p=>p.team===0&&p.n!==1).reduce((m,p)=>Math.min(m,distance(p,keeper)),Infinity);const mate=targetMate(1,keeperHands,0);if(nearby<65)keeperAction("shoot");else if(mate&&distance(mate,keeper)<H*.24)keeperAction("pass");else keeperAction(Math.random()<.5?"dribble":"shoot");}else if(keeperTime<=0)keeperAction("pass");}
  const controlled=players[selected*2];
  if(controlled&&!(restart&&restart.executor===selected*2)&&keeperHands!==selected*2){
   const magnitude=Math.hypot(joy.x,joy.y);
