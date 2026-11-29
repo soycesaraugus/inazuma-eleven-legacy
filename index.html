@@ -57,7 +57,9 @@ button{padding:11px 8px;min-width:55px}
 const canvas=document.getElementById("field");
 const ctx=canvas.getContext("2d");
 
-let W=0,H=0,seconds=0,stamina=100;
+let W=0,H=0,viewW=0,viewH=0,pixelRatio=1,seconds=0,stamina=100;
+const CAMERA_ZOOM=1.28;
+let cameraX=0,cameraY=0;
 let players=[],selected=3,joy={x:0,y:0};
 let goals=[0,0],lastGoal=0,aiPassCooldown=0,lastObservedOwner=-1,aiTackleCooldown=0,aiShotCooldown=0;
 
@@ -86,12 +88,15 @@ function distance(a,b){
 
 function resize(){
  const r=canvas.getBoundingClientRect();
- const d=Math.min(devicePixelRatio||1,2);
- canvas.width=r.width*d;
- canvas.height=r.height*d;
- ctx.setTransform(d,0,0,d,0,0);
- W=r.width;
- H=r.height;
+ pixelRatio=Math.min(devicePixelRatio||1,2);
+ viewW=r.width;viewH=r.height;
+ canvas.width=viewW*pixelRatio;
+ canvas.height=viewH*pixelRatio;
+ // El terreno conserva proporciones de cancha real; el lienzo solo muestra una ventana.
+ H=viewH;
+ W=H*1.65;
+ cameraX=W*.5;cameraY=H*.5;
+ ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
 }
 
 function createPlayers(){
@@ -474,6 +479,17 @@ function draw(timestamp){
  const step=lastFrame?Math.min((timestamp-lastFrame)/16.667,2):1;
  lastFrame=timestamp;
  update(step);
+ const focus=ball.owner>=0?players[ball.owner]:ball;
+ if(focus){
+  const maxX=viewW/(2*CAMERA_ZOOM),maxY=viewH/(2*CAMERA_ZOOM);
+  const targetX=clamp(focus.x,maxX,W-maxX);
+  const targetY=clamp(focus.y,maxY,H-maxY);
+  cameraX+=(targetX-cameraX)*.075;
+  cameraY+=(targetY-cameraY)*.075;
+ }
+ ctx.setTransform(pixelRatio*CAMERA_ZOOM,0,0,pixelRatio*CAMERA_ZOOM,
+  pixelRatio*(viewW*.5-cameraX*CAMERA_ZOOM),
+  pixelRatio*(viewH*.5-cameraY*CAMERA_ZOOM));
  drawField();
  players.forEach(drawPlayer);
  ctx.fillStyle="white";
