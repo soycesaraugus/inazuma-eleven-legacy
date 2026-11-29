@@ -116,7 +116,8 @@ function createPlayers(){
 
 function resetBall(kickoffTeam=0){
  players.forEach(p=>{const f=p.team===0?blueFormation:redFormation;const i=p.n-1;p.x=W*f[i][0];p.y=H*f[i][1];});
- selected=3;
+ // Si saca el azul, controlas al ejecutor; si saca el rojo, controlas a un defensa azul lejos del balón.
+ selected=kickoffTeam===0?3:1;
  passFrames=0;redPossessionFrames=0;aiTackleCooldown=0;keeperHands=-1;keeperTime=0;
  // El equipo que recibió el gol saca desde fuera del círculo central.
  const dir=kickoffTeam===0?1:-1;
