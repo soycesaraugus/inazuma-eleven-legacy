@@ -224,8 +224,9 @@ function keeperAction(kind){
  if(kind==="dribble"){
   keeperHands=-1;keeperTime=0;ball.owner=i;ball.x=p.x+(p.team===0?20:-20);ball.y=p.y;
  }else if(kind==="shoot"){
-  launchFrom(i,{x:p.x+(p.team===0?W*.6:-W*.6),y:H*.5},10);
- }else launchFrom(i,mate,6,true);
+  const target=mate||{x:p.x+(p.team===0?W*.48:-W*.48),y:H*.5};
+  launchFrom(i,target,7.2,true);
+ }else launchFrom(i,mate,5.2,true);
  return true;
 }
 
@@ -320,7 +321,7 @@ function update(step){
   if(magnitude>.12){controlled.fx=joy.x/magnitude;controlled.fy=joy.y/magnitude;}
   if(running)stamina=Math.max(0,stamina-.045*step);
   else stamina=Math.min(100,stamina+.07*step);
-  if(ball.owner===selected*2){const m=Math.hypot(joy.x,joy.y);const dx=m>.15?joy.x/m:1;const dy=m>.15?joy.y/m:0;const tx=controlled.x+dx*23,ty=controlled.y+dy*23;ball.vx+=(tx-ball.x)*.16;ball.vy+=(ty-ball.y)*.16;ball.x+=ball.vx*step;ball.y+=ball.vy*step;ball.vx*=.72;ball.vy*=.72;}
+  if(ball.owner===selected*2){const m=Math.hypot(joy.x,joy.y);const dx=m>.15?joy.x/m:(controlled.fx||1);const dy=m>.15?joy.y/m:(controlled.fy||0);const tx=controlled.x+dx*23,ty=controlled.y+dy*23;ball.vx+=(tx-ball.x)*.16;ball.vy+=(ty-ball.y)*.16;ball.x+=ball.vx*step;ball.y+=ball.vy*step;ball.vx*=.72;ball.vy*=.72;}
  }
  updateAI(step);
  if(restart){ball.x=restart.x;ball.y=restart.y;ball.vx=0;ball.vy=0;}
@@ -411,14 +412,16 @@ function draw(timestamp){
 function shoot(power){
  if(restart||keeperHands>=0)return;
  const p=players[selected*2];
- if(!p||ball.owner!==selected*2)return;
- let dx=joy.x,dy=joy.y;
- if(Math.hypot(dx,dy)<.2){dx=p.fx||1;dy=p.fy||0;}
- const d=Math.hypot(dx,dy)||1;
- ball.owner=-1;
- ball.x=p.x+dx/d*23;ball.y=p.y+dy/d*23;
- ball.vx=dx/d*(power*.82);ball.vy=dy/d*(power*.82);
- lastKicker=selected*2;lastTouchTeam=0;pickupLock=20;
+ if(!p||p.n===1||ball.owner!==selected*2)return;
+ // El tiro apunta a portería; el joystick permite ajustar la altura.
+ const aimY=clamp(H*.5+joy.y*H*.19,H*.30,H*.70);
+ const accuracy=clamp(.72+(p.n>=6?.08:0),.68,.84);
+ const spread=(1-accuracy)*H*.22;
+ const target={x:W-12,y:clamp(aimY+(Math.random()-.5)*spread,H*.25,H*.75)};
+ const dx=target.x-p.x,dy=target.y-p.y,d=Math.hypot(dx,dy)||1;
+ ball.owner=-1;ball.x=p.x+dx/d*18;ball.y=p.y+dy/d*18;
+ ball.vx=dx/d*power;ball.vy=dy/d*power;
+ lastKicker=selected*2;lastTouchTeam=0;pickupLock=20;passTarget=-1;passFrames=0;
 }
 
 function tackle(){
@@ -457,8 +460,8 @@ function passBall(power=7.4){
   const vx=v.q.x-p.x,vy=v.q.y-p.y,d=Math.hypot(vx,vy)||1;
   const forward=(vx*dx+vy*dy)/d;
   const cross=Math.abs(vx*dy-vy*dx)/d;
-  const score=forward*3-cross*1.8-d/Math.max(W,H)*.35;
-  if(forward>-.05&&score>best){best=score;target=v.q;}
+  const score=forward*4.2-cross*1.25-d/Math.max(W,H)*.22;
+  if(forward>-.72&&score>best){best=score;target=v.q;}
  });
  if(!target)return;
  const tx=target.x-p.x,ty=target.y-p.y,dist=Math.hypot(tx,ty)||1;
@@ -485,11 +488,10 @@ function beginCharge(type){
 }
 function releaseCharge(){
  if(!charge.type)return;
- const held=Math.min(1,(performance.now()-charge.start)/1100);
- const power=3.2+held*7.8;
+ const held=Math.min(1,(performance.now()-charge.start)/1900);
  const type=charge.type;charge={type:null,start:0};
- if(type==="pass")passBall(power);
- else shoot(4+held*10);
+ if(type==="pass")passBall(1.7+held*5.8);
+ else shoot(2.2+held*7.2);
  document.getElementById("chargeDisplay").style.display="none";
 }
 function bindCharge(id,type){
@@ -513,7 +515,7 @@ bind("dribble",()=>{
  }
 });
 
-bind("special",()=>shoot(14));
+bind("special",()=>{const p=players[selected*2];if(p&&p.n!==1)shoot(6.5);});
 
 bind("switch",()=>{
  if(restart&&restart.team===0){receiverChoice=(receiverChoice+1)%6;return;}
