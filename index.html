@@ -254,14 +254,14 @@ function updateAI(step){
   let ty=H*(.5+lane)+by*H*(p.n<=3?.035:.065);
   if(!blue){
    const mark=players[(p.n-1)*2];
-   if(mark){const goalX=W*.91;tx=clamp(mark.x+(goalX-mark.x)*.20,W*.20,W*.87);ty=clamp(mark.y+(p.n%2===0?-17:17),H*.10,H*.90);}
+   if(mark){const goalX=W*.91;tx=clamp(mark.x+(goalX-mark.x)*.42,W*.24,W*.87);ty=clamp(mark.y+(p.n%2===0?-30:30),H*.12,H*.88);}
   }
   if(blue){
    if((!owner||owner.team===1)&&i===blueChaser){tx=ball.x-W*.018;ty=ball.y;}
    if(owner&&owner.team===0&&p.n>=6){tx+=W*.025;}
   }else{
    if(!owner&&i===redChaser){tx=ball.x+W*.018;ty=ball.y;}
-   if(owner&&owner.team===0&&i===redChaser){tx=owner.x+W*.025;ty=owner.y;}
+   if(owner&&owner.team===0&&i===redChaser){tx=owner.x+W*.055;ty=owner.y+(p.n%2===0?-18:18);}
    if(owner&&owner.team===1&&p.n>=4){tx-=W*.025;ty+=(owner.y-p.y)*.10;}
   }
   moveToward(p,clamp(tx,22,W-22),clamp(ty,22,H-22),(blue?1.45:1.65)*step);
@@ -269,9 +269,9 @@ function updateAI(step){
  if(owner&&keeperHands<0){
   const defenders=players.map((p,i)=>({p,i})).filter(v=>v.p.team!==owner.team&&v.p.n!==1);
   const press=defenders.sort((a,b)=>distance(a.p,owner)-distance(b.p,owner))[0];
-  if(!restart&&keeperHands<0&&press&&distance(press.p,owner)<25&&aiTackleCooldown<=0&&Math.random()<.22){
+  if(!restart&&keeperHands<0&&press&&distance(press.p,owner)<19&&aiTackleCooldown<=0&&Math.random()<.07){
    receiveBall(press.i,owner.team);ball.x=press.p.x+(press.p.team===0?18:-18);ball.y=press.p.y;
-   aiTackleCooldown=42;
+   aiTackleCooldown=150;
    if(press.p.team===0)selected=press.p.n-1;
   }
  }
@@ -429,9 +429,9 @@ function tackle(){
  }
  const rival=players[ball.owner];
  if(!rival||rival.team===0)return;
- if(distance(p,rival)<=34){
-  ball.owner=index;ball.vx=0;ball.vy=0;
-  ball.x=p.x+12;ball.y=p.y;
+ if(distance(p,rival)<=30){
+  const chance=Math.random()<.88;
+  if(chance){ball.owner=index;ball.vx=0;ball.vy=0;ball.x=p.x+12;ball.y=p.y;lastTouchTeam=0;}
  }
 }
 
