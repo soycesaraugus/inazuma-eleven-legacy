@@ -198,9 +198,10 @@ function targetMate(team,from,choice=0){
  return options[choice%options.length]?.p||null;
 }
 function beginRestart(type,team,x,y){
- const i=nearestIndex(team,x,y,type==="goalKick");
+ const i=type==="goalKick"?(team===0?0:1):nearestIndex(team,x,y,false);
  if(i<0)return;
  restart={type,team,x:clamp(x,15,W-15),y:clamp(y,15,H-15),executor:i,time:8};
+ if(type==="goalKick"){const g=players[i];g.x=team===0?W*.105:W*.895;g.y=H*.5;restart.x=g.x+(team===0?20:-20);restart.y=H*.5;}
  keeperHands=-1;keeperTime=0;charge={type:null,start:0};
  ball={x:restart.x,y:restart.y,vx:0,vy:0,owner:-1};
  passTarget=-1;pickupLock=999;receiverChoice=0;aiRestartDelay=45;
@@ -211,7 +212,7 @@ function executeRestart(long=false){
  const r=restart,i=r.executor,p=players[i];
  p.x=r.x;p.y=r.y;
  const mate=targetMate(r.team,i,receiverChoice);
- const target=long?{x:clamp(p.x+(r.team===0?1:-1)*W*.45,25,W-25),y:clamp(p.y+(H*.5-p.y)*.4,20,H-20)}:mate;
+ const target=long?{x:clamp(p.x+(r.team===0?1:-1)*W*.45,25,W-25),y:clamp(p.y+(H*.5-p.y)*.4,20,H-20)}:(mate||{x:clamp(p.x+(r.team===0?1:-1)*W*.25,25,W-25),y:H*.5});
  launchFrom(i,target,long?9:5.5,r.type==="throwIn");
 }
 function keeperAction(kind){
@@ -246,6 +247,8 @@ function updateAI(step){
   if(blue&&i===selected*2)return;
   if(owner&&i===ball.owner)return;
   if(restart&&i===restart.executor)return;
+  if(restart&&restart.type==="corner"&&p.team!==restart.team&&p.n>=6){tx=restart.x+(restart.team===0?W*.12:-W*.12);ty=clamp(H*.5+(p.n%2===0?-1:1)*H*.13,25,H-25);}
+  if(restart&&restart.type==="corner"&&p.team===restart.team&&p.n>=6){tx=clamp(restart.x+(restart.team===0?-W*.16:W*.16),25,W-25);ty=clamp(H*.5+(p.n%2===0?-1:1)*H*.18,25,H-25);}
   const line=p.n<=3?W*.27:(p.n<=5?W*.46:W*.68);
   const lane=(p.n===2||p.n===4||p.n===6)?-.22:.22;
   const baseX=blue?line:W-line;
@@ -261,7 +264,7 @@ function updateAI(step){
    if(owner&&owner.team===0&&p.n>=6){tx+=W*.025;}
   }else{
    if(!owner&&i===redChaser){tx=ball.x+W*.018;ty=ball.y;}
-   if(owner&&owner.team===0&&i===redChaser){tx=owner.x+W*.055;ty=owner.y+(p.n%2===0?-18:18);}
+   if(owner&&owner.team===0&&i===redChaser){tx=owner.x+W*.10;ty=owner.y+(p.n%2===0?-34:34);}
    if(owner&&owner.team===1&&p.n>=4){tx-=W*.025;ty+=(owner.y-p.y)*.10;}
   }
   moveToward(p,clamp(tx,22,W-22),clamp(ty,22,H-22),(blue?1.45:1.65)*step);
@@ -269,9 +272,9 @@ function updateAI(step){
  if(owner&&keeperHands<0){
   const defenders=players.map((p,i)=>({p,i})).filter(v=>v.p.team!==owner.team&&v.p.n!==1);
   const press=defenders.sort((a,b)=>distance(a.p,owner)-distance(b.p,owner))[0];
-  if(!restart&&keeperHands<0&&press&&distance(press.p,owner)<19&&aiTackleCooldown<=0&&Math.random()<.07){
+  if(!restart&&keeperHands<0&&press&&distance(press.p,owner)<14&&aiTackleCooldown<=0&&Math.random()<.004){
    receiveBall(press.i,owner.team);ball.x=press.p.x+(press.p.team===0?18:-18);ball.y=press.p.y;
-   aiTackleCooldown=150;
+   aiTackleCooldown=210;
    if(press.p.team===0)selected=press.p.n-1;
   }
  }
@@ -303,10 +306,10 @@ function updateAI(step){
 }
 function update(step){
  const dt=step/60;
- if(restart){restart.time-=dt;aiRestartDelay-=step;if(restart.team===1&&(aiRestartDelay<=0||restart.time<=0))executeRestart(Math.random()<.38);else if(restart.team===0&&restart.time<=0)executeRestart(false);}
+ if(restart){restart.time-=dt;aiRestartDelay-=step;if(restart.team===1&&(aiRestartDelay<=0||restart.time<=0))executeRestart(restart.type==="goalKick"||Math.random()<.38);else if(restart.team===0&&restart.time<=0)executeRestart(false);}
  if(keeperHands>=0){keeperTime-=dt;const keeper=players[keeperHands];if(keeper&&keeper.team===1&&keeperTime<=6.8){const nearby=players.filter(p=>p.team===0&&p.n!==1).reduce((m,p)=>Math.min(m,distance(p,keeper)),Infinity);const mate=targetMate(1,keeperHands,0);if(nearby<65)keeperAction("shoot");else if(mate&&distance(mate,keeper)<H*.24)keeperAction("pass");else keeperAction(Math.random()<.5?"dribble":"shoot");}else if(keeperTime<=0)keeperAction("pass");}
  const controlled=players[selected*2];
- if(controlled&&!(restart&&restart.executor===selected*2)&&keeperHands!==selected*2){
+ if(controlled&&keeperHands!==selected*2){
   const magnitude=Math.hypot(joy.x,joy.y);
   const running=magnitude>.82&&stamina>0;
   const speed=running?1.35:0.9;
@@ -345,14 +348,14 @@ function update(step){
    }else{const atLeft=ball.x<15;const defending=atLeft?0:1;const corner=lastTouchTeam===defending;beginRestart(corner?"corner":"goalKick",corner?1-defending:defending,atLeft?16:W-16,corner?(ball.y<H/2?16:H-16):H/2);return;}
   }
   if(pickupLock<=0){
-   let interceptor=-1,closest=25;
+   let interceptor=-1,closest=17;
    players.forEach((q,i)=>{const d=distance(q,ball);if(d<closest){closest=d;interceptor=i;}});
-   if(interceptor>=0&&Math.hypot(ball.vx,ball.vy)<12){
+   if(interceptor>=0&&Math.hypot(ball.vx,ball.vy)<5){
     receiveBall(interceptor,lastTouchTeam);
    }
   }
-  if(ball.owner<0&&passTarget<0&&pickupLock<=0&&Math.hypot(ball.vx,ball.vy)<1.5){
-   let nearest=-1,best=15;
+  if(ball.owner<0&&passTarget<0&&pickupLock<=0&&Math.hypot(ball.vx,ball.vy)<.8){
+   let nearest=-1,best=12;
    players.forEach((q,i)=>{if(i===lastKicker&&pickupLock>0)return;const d=distance(q,ball);if(d<best){best=d;nearest=i;}});
    if(nearest>=0){receiveBall(nearest,lastTouchTeam);}
   }
