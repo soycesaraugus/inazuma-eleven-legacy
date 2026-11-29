@@ -172,39 +172,53 @@ function updateAI(step){
  const blueChaser=closestBlueToBall();
  const redChaser=players.map((p,i)=>({p,i})).filter(x=>x.p.team===1).reduce((a,b)=>distance(a.p,ball)<distance(b.p,ball)?a:b).i;
  players.forEach((p,i)=>{
-  const blue=p.team===0,dir=blue?1:-1,base=blue?blueFormation[p.n-1]:redFormation[p.n-1];
+  const blue=p.team===0,dir=blue?1:-1;
   if(blue&&i===selected*2)return;
   if(owner&&i===ball.owner)return;
-  let shift=0;
-  if(!owner)shift=clamp((ball.x-W*.5)*.20,-W*.10,W*.10);
-  else if(owner.team===p.team)shift=clamp((owner.x-W*.5)*.24,-W*.12,W*.12);
-  else shift=clamp((ball.x-W*.5)*.12,-W*.06,W*.06);
-  let tx=W*base[0]+dir*shift;
-  let ty=H*.5+(H*(base[1]-.5))*.88;
-  if(p.n===1){tx=blue?W*.12:W*.88;ty=H*.5+(ball.y-H*.5)*.08;}
-  else if(!owner){
-   if(i===(blue?blueChaser:redChaser)){tx=ball.x+dir*12;ty=ball.y;}
-   else{tx+=dir*W*.025;ty+=(ball.y-H*.5)*.07;}
-  }else if(owner.team===p.team){
-   if(p.n===2||p.n===3){tx+=dir*W*.055;ty+=p.n===2?-H*.035:H*.035;}
-   else if(p.n>=4){tx+=dir*W*.09;ty+=(ball.y-H*.5)*.10;}
+  // Estructura fija 2-2-2: laterales defensivos, dos medios y dos delanteros.
+  const roleX={1:.12,2:.27,3:.27,4:.46,5:.46,6:.68,7:.68};
+  const roleY={1:.50,2:.28,3:.72,4:.32,5:.68,6:.34,7:.66};
+  const ballProgress=clamp((ball.x-W*.5)/(W*.5),-1,1);
+  let tx=W*(blue?roleX[p.n]:1-roleX[p.n]);
+  let ty=H*roleY[p.n];
+  if(p.n===1){ty=H*.5+(ball.y-H*.5)*.06;}
+  else if(blue){
+   // El bloque acompaña la jugada sin romper las tres líneas.
+   if(p.n===2||p.n===3)tx+=W*clamp(ballProgress*.035,-.025,.035);
+   if(p.n===4||p.n===5)tx+=W*clamp(ballProgress*.075,-.05,.075);
+   if(p.n===6||p.n===7)tx+=W*clamp(ballProgress*.10,-.04,.10);
+   ty+=clamp((ball.y-H*.5)*.07,-H*.045,H*.045);
+   if(!owner&&i===blueChaser){tx=ball.x-W*.025;ty=ball.y;}
+   else if(owner&&owner.team===0&&p.n>=4&&i!==ball.owner){
+    tx+=W*.035;
+    ty+=p.n===6?-H*.035:H*.035;
+   }
+   else if(owner&&owner.team===1&&i===blueChaser){tx=ball.x-W*.025;ty=ball.y;}
   }else{
-   if(i===(blue?blueChaser:redChaser)){tx=ball.x-dir*16;ty=ball.y;}
-   else if(p.n===2||p.n===3){tx-=dir*W*.035;ty+=(ball.y-H*.5)*.06;}
-   else{tx-=dir*W*.025;ty+=(ball.y-H*.5)*.08;}
+   // Marcaje individual: cada rival sigue a su par azul, guardando distancia y posición de portería.
+   const mark=players[(p.n-1)*2];
+   if(mark){
+    const goalSide=1;
+    const offsetX=clamp(mark.x+W*.035,W*.12,W*.88);
+    tx=offsetX;
+    ty=mark.y+(p.n%2===0?-10:10);
+   }
+   // Solo un defensor/mediocampista cercano salta a presionar el balón.
+   if(!owner&&i===redChaser){tx=ball.x+W*.018;ty=ball.y;}
+   if(owner&&owner.team===0&&i===redChaser){tx=owner.x+W*.025;ty=owner.y;}
+   // Los defensas mantienen cobertura por detrás del balón.
+   if(p.n===2||p.n===3)tx=Math.max(tx,ball.x+W*.045);
   }
-  moveToward(p,clamp(tx,22,W-22),clamp(ty,22,H-22),(blue?1.8:1.95)*step);
+  moveToward(p,clamp(tx,22,W-22),clamp(ty,22,H-22),(blue?1.75:1.9)*step);
  });
- // El rival conduce con calma y busca un pase a un compañero libre en zona adelantada.
+ // El rival con balón progresa y busca un compañero adelantado que esté libre.
  if(owner&&owner.team===1){
   const carrier=owner;
-  const goalX=W*.20;
-  const targetX=Math.max(goalX,carrier.x-W*.10);
-  moveToward(carrier,targetX,clamp(H*.5+(H*.5-ball.y)*.12,H*.32,H*.68),1.05*step);
+  moveToward(carrier,Math.max(W*.20,carrier.x-W*.075),clamp(H*.5+(H*.5-ball.y)*.12,H*.32,H*.68),1.0*step);
   const mates=players.filter(q=>q.team===1&&q!==carrier);
   const options=mates.map(q=>({q,space:players.filter(z=>z.team===0).reduce((m,z)=>Math.min(m,distance(q,z)),Infinity)}))
-   .filter(v=>v.q.x<carrier.x-W*.025&&v.space>W*.035)
-   .sort((x,y)=>(x.space-distance(x.q,carrier)*.15)-(y.space-distance(y.q,carrier)*.15));
+   .filter(v=>v.q.x<carrier.x-W*.025&&v.space>W*.04)
+   .sort((x,y)=>(y.space-distance(y.q,carrier)*.12)-(x.space-distance(x.q,carrier)*.12));
   if(aiPassCooldown<=0&&options.length&&carrier.x<W*.62){
    const target=options[0].q,dx=target.x-carrier.x,dy=target.y-carrier.y,d=Math.hypot(dx,dy)||1;
    ball.owner=-1;ball.x=carrier.x-22;ball.y=carrier.y;
