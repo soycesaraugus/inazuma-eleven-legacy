@@ -114,12 +114,11 @@ function createPlayers(){
  }
 }
 
-function resetBall(){
+function resetBall(kickoffTeam=0){
  players.forEach(p=>{const f=p.team===0?blueFormation:redFormation;const i=p.n-1;p.x=W*f[i][0];p.y=H*f[i][1];});
  selected=3;
  passFrames=0;redPossessionFrames=0;aiTackleCooldown=0;keeperHands=-1;keeperTime=0;
- // Tras un gol, saca el equipo que recibió el gol desde fuera del círculo central.
- const kickoffTeam=goals[0]>goals[1]?1:0;
+ // El equipo que recibió el gol saca desde fuera del círculo central.
  const dir=kickoffTeam===0?1:-1;
  beginRestart("kickoff",kickoffTeam,W*.5+dir*42,H*.5);
 }
@@ -419,7 +418,7 @@ function update(step){
   if(ball.x<15||ball.x>W-15){
    if(ball.y>H*.34&&ball.y<H*.66&&Date.now()-lastGoal>1200){
     if(ball.x<15)goals[1]++;else goals[0]++;
-    lastGoal=Date.now();resetBall();
+    lastGoal=Date.now();resetBall(ball.x<15?0:1);
    }else{const atLeft=ball.x<15;const defending=atLeft?0:1;const corner=lastTouchTeam===defending;beginRestart(corner?"corner":"goalKick",corner?1-defending:defending,atLeft?16:W-16,corner?(ball.y<H/2?16:H-16):H/2);return;}
   }
   if(pickupLock<=0){
