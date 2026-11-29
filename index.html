@@ -251,15 +251,28 @@ function updateAI(step){
   if(blue&&i===selected*2)return;
   if(owner&&i===ball.owner)return;
   if(restart&&i===restart.executor)return;
-    const line=p.n<=3?W*.27:(p.n<=5?W*.46:W*.68);
-  const lane=(p.n===2||p.n===4||p.n===6)?-.22:.22;
+    // Formación compacta: dos jugadores ocupan carriles interiores y no dejan libre el eje central.
+  const line=p.n<=3?W*.30:(p.n<=5?W*.43:W*.62);
+  const lane=(p.n===2||p.n===4||p.n===6)?-.13:.13;
   const baseX=blue?line:W-line;
-  const advance=p.n<=3?.025:(p.n<=5?.055:.075);
-  let tx=baseX+(blue?1:-1)*W*clamp(bx*advance,-advance*.65,advance);
-  let ty=H*(.5+lane)+by*H*(p.n<=3?.035:.065);
+  const advance=p.n<=3?.045:(p.n<=5?.075:.085);
+  let tx=baseX+(blue?1:-1)*W*clamp(bx*advance,-advance*.7,advance);
+  let ty=H*(.5+lane)+by*H*(p.n<=3?.025:.045);
+  // Los dos mediocampistas se mantienen cerca del pasillo central y protegen la frontal.
+  if(p.n===4||p.n===5){
+   const centralX=blue?W*.47:W*.53;
+   tx=clamp(centralX+(blue?1:-1)*W*bx*.025,W*.38,W*.62);
+   ty=clamp(H*(p.n===4?.40:.60)+by*H*.025,H*.30,H*.70);
+  }
   if(!blue){
    const mark=players[(p.n-1)*2];
-   if(mark){const goalX=W*.91;tx=clamp(mark.x+(goalX-mark.x)*.42,W*.24,W*.87);ty=clamp(mark.y+(p.n%2===0?-30:30),H*.12,H*.88);}
+   if(mark){
+    const goalX=W*.91;
+    const marking=clamp(mark.x+(goalX-mark.x)*.22,W*.30,W*.82);
+    // Marcaje con distancia: el defensor conserva su zona y no abandona el centro.
+    tx=p.n===4||p.n===5?clamp(marking,W*.43,W*.57):marking;
+    ty=clamp(mark.y+(p.n%2===0?-18:18),H*.18,H*.82);
+   }
   }
   if(blue){
    if((!owner||owner.team===1)&&i===blueChaser){tx=ball.x-W*.018;ty=ball.y;}
