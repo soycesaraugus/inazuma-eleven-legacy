@@ -64,7 +64,7 @@ let goals=[0,0],lastGoal=0,aiPassCooldown=0,lastObservedOwner=-1,aiTackleCooldow
 let ball={x:0,y:0,vx:0,vy:0,owner:-1};
 let pickupLock=0,lastKicker=-1,passTarget=-1,passFrames=0,redPossessionFrames=0;
 let charge={type:null,start:0};
-let restart=null,keeperHands=-1,keeperTime=0,lastTouchTeam=0,receiverChoice=0,aiRestartDelay=0;
+let restart=null,keeperHands=-1,keeperTime=0,lastTouchTeam=0,receiverChoice=0,aiRestartDelay=0,keeperSaveCooldown=0;
 
 const blueFormation=[
  [.12,.50],[.27,.27],[.27,.73],
@@ -208,7 +208,8 @@ function beginRestart(type,team,x,y){
  keeperHands=-1;keeperTime=0;charge={type:null,start:0};
  ball={x:restart.x,y:restart.y,vx:0,vy:0,owner:-1};
  passTarget=-1;pickupLock=999;receiverChoice=0;aiRestartDelay=45;
- // El ejecutor del saque no cambia al jugador que controla el usuario.
+ // El ejecutor queda detrás del balón y pasa a ser el jugador activo durante el saque.
+ if(team===0){selected=i/2;const p=players[i];p.x=restart.x-20;p.y=restart.y;}
 }
 function executeRestart(long=false){
  if(!restart)return;
@@ -231,6 +232,7 @@ function keeperAction(kind){
 }
 
 function updateAI(step){
+ keeperSaveCooldown=Math.max(0,keeperSaveCooldown-step);
  aiPassCooldown=Math.max(0,aiPassCooldown-step);
  aiTackleCooldown=Math.max(0,aiTackleCooldown-step);
  aiShotCooldown=Math.max(0,aiShotCooldown-step);
@@ -246,11 +248,11 @@ function updateAI(step){
    const enemy=owner&&owner.team!==p.team;
    const inBox=enemy&&(blue?owner.x<W*.27:owner.x>W*.73)&&Math.abs(owner.y-p.y)<H*.30;
    if(inBox){
-    // El portero sale a achicar cuando el atacante entra en su área.
+    // El portero achica y puede atrapar el balón cuando llega a su alcance.
     moveToward(p,owner.x+(blue?W*.025:-W*.025),owner.y,2.0*step);
-    if(distance(p,owner)<23&&ball.owner>=0){
-     const chance=Math.random()<.045*step;
-     if(chance){receiveBall(i,owner.team);ball.x=p.x+(blue?18:-18);ball.y=p.y;}
+    if(distance(p,owner)<25&&ball.owner>=0&&keeperSaveCooldown<=0){
+     const chance=Math.random()<.035*step;
+     if(chance){receiveBall(i,owner.team);ball.x=p.x+(blue?18:-18);ball.y=p.y;keeperSaveCooldown=100;}
     }
    }else{
     const threat=blue?ball.x<W*.36:ball.x>W*.64;
@@ -282,7 +284,9 @@ function updateAI(step){
    // Solo los dos defensores más cercanos persiguen; el resto protege su zona.
    const redDefenders=players.map((q,j)=>({q,j})).filter(v=>v.q.team===1&&v.q.n!==1);
    const pressers=redDefenders.slice().sort((a,b)=>distance(a.q,rivalCarrier||ball)-distance(b.q,rivalCarrier||ball)).slice(0,2).map(v=>v.j);
-   if(rivalCarrier&&pressers.includes(i)){
+   const closeMark=mark&&rivalCarrier&&distance(mark,rivalCarrier)<W*.22;
+   const choosePersonal=closeMark&&(distance(p,rivalCarrier)<W*.34||pressers.includes(i));
+   if(rivalCarrier&&choosePersonal){
     tx=rivalCarrier.x+W*.035;ty=rivalCarrier.y+(p.n%2===0?-18:18);
    }else if(mark){
     const goalX=W*.91;
@@ -298,7 +302,7 @@ function updateAI(step){
    if(owner&&owner.team===0&&i===redChaser){tx=owner.x+W*.10;ty=owner.y+(p.n%2===0?-34:34);}
    if(owner&&owner.team===1&&p.n>=4){tx-=W*.025;ty+=(owner.y-p.y)*.10;}
   }
-  if(restart&&restart.team!==p.team&&Math.hypot(p.x-restart.x,p.y-restart.y)<58){
+  if(restart&&restart.team!==p.team&&Math.hypot(p.x-restart.x,p.y-restart.y)<72){
    // En saques de banda y de puerta, el rival respeta la distancia y no bloquea al ejecutor.
    const awayX=p.x<restart.x?-1:1;
    tx=restart.x+awayX*68;ty=restart.y+(p.y<restart.y?-30:30);
@@ -346,7 +350,7 @@ function update(step){
  if(restart){restart.time-=dt;aiRestartDelay-=step;if(restart.team===1&&(aiRestartDelay<=0||restart.time<=0))executeRestart(restart.type==="goalKick"||Math.random()<.38);else if(restart.team===0&&restart.time<=0)executeRestart(false);}
  if(keeperHands>=0){keeperTime-=dt;const keeper=players[keeperHands];if(keeper&&keeper.team===1&&keeperTime<=6.8){const nearby=players.filter(p=>p.team===0&&p.n!==1).reduce((m,p)=>Math.min(m,distance(p,keeper)),Infinity);const mate=targetMate(1,keeperHands,0);if(nearby<65)keeperAction("shoot");else if(mate&&distance(mate,keeper)<H*.24)keeperAction("pass");else keeperAction(Math.random()<.5?"dribble":"shoot");}else if(keeperTime<=0)keeperAction("pass");}
  const controlled=players[selected*2];
- if(controlled&&keeperHands!==selected*2&&!(restart&&restart.team===0&&restart.executor===selected*2)){
+ if(controlled&&keeperHands!==selected*2&&!restart){
   const magnitude=Math.hypot(joy.x,joy.y);
   const running=magnitude>.82&&stamina>0;
   const speed=running?1.35:0.9;
@@ -358,7 +362,7 @@ function update(step){
   if(ball.owner===selected*2){const m=Math.hypot(joy.x,joy.y);const dx=m>.15?joy.x/m:(controlled.fx||1);const dy=m>.15?joy.y/m:(controlled.fy||0);const tx=controlled.x+dx*23,ty=controlled.y+dy*23;ball.vx+=(tx-ball.x)*.16;ball.vy+=(ty-ball.y)*.16;ball.x+=ball.vx*step;ball.y+=ball.vy*step;ball.vx*=.72;ball.vy*=.72;}
  }
  updateAI(step);
- if(restart){ball.x=restart.x;ball.y=restart.y;ball.vx=0;ball.vy=0;}
+ if(restart){ball.x=restart.x;ball.y=restart.y;ball.vx=0;ball.vy=0;const ex=players[restart.executor];if(ex){ex.x=restart.x-(restart.team===0?20:-20);ex.y=restart.y;}}
  else if(ball.owner>=0){
   const carrier=players[ball.owner];
   if(carrier){
