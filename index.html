@@ -11,23 +11,25 @@ body{margin:0;background:#101c28;color:white;font-family:Arial;overflow:hidden}
 #game{height:100dvh;width:100vw;display:flex;flex-direction:column}
 header{height:45px;flex-shrink:0;display:flex;align-items:center;justify-content:space-around;background:#111d29;font-weight:bold;font-size:clamp(12px,2.5vw,20px)}
 canvas{width:100%;flex:1;min-height:0;display:block}
-#controls{height:120px;flex-shrink:0;background:#111d29;display:flex;align-items:center;justify-content:space-around;padding:7px;gap:7px}
-#stick{width:100px;height:100px;flex-shrink:0;border-radius:50%;background:#34495e;position:relative;border:4px solid #8295a8}
-#knob{width:42px;height:42px;border-radius:50%;background:#e8edf2;position:absolute;left:25px;top:25px}
-.actions{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap}
+#controls{position:absolute;z-index:6;left:0;right:0;top:45px;bottom:0;pointer-events:none;background:transparent}
+#stick{width:100px;height:100px;flex-shrink:0;border-radius:50%;background:rgba(52,73,94,.58);position:absolute;left:18px;bottom:18px;border:3px solid rgba(190,210,230,.72);pointer-events:auto;display:none;transform:translate(-50%,-50%)}
+#knob{width:42px;height:42px;border-radius:50%;background:rgba(232,237,242,.9);position:absolute;left:25px;top:25px}
+.actions{position:absolute;right:14px;bottom:16px;display:flex;gap:7px;justify-content:center;align-items:center;flex-wrap:wrap;max-width:48%;pointer-events:auto}
+.actions button{min-width:54px;padding:12px 8px;opacity:.88;box-shadow:0 2px 8px #07111c88}
+@media (pointer:fine) and (min-width:700px){#controls{display:none}}
 button{border:0;border-radius:13px;background:#2464b5;color:white;font-weight:bold;padding:13px 10px;min-width:58px;font-size:clamp(10px,2vw,15px)}
 button:active{background:#e9a52e}
 #energy{position:absolute;left:10px;top:49px;background:#152638;padding:5px 8px;border-radius:9px;font-size:11px}
-#chargeDisplay{display:none;position:absolute;left:50%;bottom:136px;transform:translateX(-50%);z-index:5;width:min(230px,62vw);padding:7px 10px;border-radius:12px;background:#142638;border:1px solid #8da4bc;color:white;font-size:12px;font-weight:bold;text-align:center}
+#chargeDisplay{display:none;position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;width:min(230px,62vw);padding:7px 10px;border-radius:12px;background:#142638;border:1px solid #8da4bc;color:white;font-size:12px;font-weight:bold;text-align:center}
 #chargeTrack{display:block;height:9px;margin-top:5px;background:#46566a;border-radius:8px;overflow:hidden}
 #chargeFill{display:block;width:0;height:100%;background:#f4c542;border-radius:8px}
 #bar{width:90px;height:7px;background:#555;border-radius:8px;display:inline-block;overflow:hidden}
 #fill{height:100%;width:100%;background:#5cdb83;display:block}
 @media(orientation:portrait){
-#controls{height:130px}
 #stick{width:90px;height:90px}
 #knob{left:21px;top:21px}
-button{padding:11px 8px;min-width:55px}
+.actions{right:9px;bottom:12px;gap:5px;max-width:55%}
+.actions button{padding:10px 6px;min-width:48px;font-size:10px}
 }
 </style>
 </head>
@@ -613,46 +615,38 @@ bind("switch",()=>{
 
 const stick=document.getElementById("stick");
 const knob=document.getElementById("knob");
-let dragging=false;
-
+let dragging=false,stickPointer=null;
+function placeStick(clientX,clientY){
+ const r=document.getElementById("controls").getBoundingClientRect();
+ stick.style.left=(clientX-r.left)+"px";
+ stick.style.top=(clientY-r.top)+"px";
+ stick.style.bottom="auto";
+ stick.style.display="block";
+}
 function moveStick(e){
  const r=stick.getBoundingClientRect();
  let x=e.clientX-r.left-r.width/2;
  let y=e.clientY-r.top-r.height/2;
-
- const d=Math.hypot(x,y);
- const max=32;
-
- if(d>max){
-  x=x/d*max;
-  y=y/d*max;
- }
-
+ const max=32,d=Math.hypot(x,y);
+ if(d>max){x=x/d*max;y=y/d*max;}
  joy={x:x/max,y:y/max};
  knob.style.left=(25+x)+"px";
  knob.style.top=(25+y)+"px";
 }
-
-stick.addEventListener("pointerdown",e=>{
- dragging=true;
- stick.setPointerCapture(e.pointerId);
- moveStick(e);
+canvas.addEventListener("pointerdown",e=>{
+ if(window.matchMedia("(pointer:coarse)").matches&&e.clientX<window.innerWidth*.52&&!dragging){
+  dragging=true;stickPointer=e.pointerId;placeStick(e.clientX,e.clientY);
+  canvas.setPointerCapture(e.pointerId);moveStick(e);e.preventDefault();
+ }
 });
-
-stick.addEventListener("pointermove",e=>{
- if(dragging)moveStick(e);
-});
-
-function release(){
- dragging=false;
- joy={x:0,y:0};
- knob.style.left="25px";
- knob.style.top="25px";
+canvas.addEventListener("pointermove",e=>{if(dragging&&e.pointerId===stickPointer)moveStick(e);});
+function release(e){
+ if(e&&stickPointer!==null&&e.pointerId!==undefined&&e.pointerId!==stickPointer)return;
+ dragging=false;stickPointer=null;joy={x:0,y:0};
+ knob.style.left="25px";knob.style.top="25px";stick.style.display="none";
 }
-
-stick.addEventListener("pointerup",release);
-stick.addEventListener("pointercancel",release);
-
+canvas.addEventListener("pointerup",release);
+canvas.addEventListener("pointercancel",release);
 setInterval(()=>{
  seconds++;
  document.getElementById("clock").textContent=
