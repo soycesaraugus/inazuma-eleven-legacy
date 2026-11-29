@@ -117,9 +117,11 @@ function createPlayers(){
 function resetBall(){
  players.forEach(p=>{const f=p.team===0?blueFormation:redFormation;const i=p.n-1;p.x=W*f[i][0];p.y=H*f[i][1];});
  selected=3;
- const kickoff=players[selected*2];
- ball={x:kickoff.x+19,y:kickoff.y,vx:0,vy:0,owner:selected*2};
- pickupLock=0;lastKicker=-1;passTarget=-1;passFrames=0;redPossessionFrames=0;aiTackleCooldown=0;restart=null;keeperHands=-1;keeperTime=0;lastTouchTeam=0;
+ passFrames=0;redPossessionFrames=0;aiTackleCooldown=0;keeperHands=-1;keeperTime=0;
+ // Tras un gol, saca el equipo que recibió el gol desde fuera del círculo central.
+ const kickoffTeam=goals[0]>goals[1]?1:0;
+ const dir=kickoffTeam===0?1:-1;
+ beginRestart("kickoff",kickoffTeam,W*.5+dir*42,H*.5);
 }
 function moveToward(p,x,y,speed){
  const dx=x-p.x;
@@ -226,13 +228,13 @@ function beginRestart(type,team,x,y){
  keeperHands=-1;keeperTime=0;charge={type:null,start:0};
  ball={x:restart.x,y:restart.y,vx:0,vy:0,owner:-1};
  passTarget=-1;pickupLock=999;receiverChoice=0;aiRestartDelay=45;
- // El ejecutor queda detrás del balón y pasa a ser el jugador activo durante el saque.
- if(team===0){selected=i/2;const p=players[i];p.x=restart.x-20;p.y=restart.y;}
+ // El ejecutor queda detrás del balón, también para el saque automático rival.
+ const p=players[i];p.x=restart.x-(team===0?20:-20);p.y=restart.y;
+ if(team===0)selected=i/2;
 }
 function executeRestart(long=false){
  if(!restart)return;
  const r=restart,i=r.executor,p=players[i];
- p.x=r.x;p.y=r.y;
  const mate=targetMate(r.team,i,receiverChoice);
  const target=long?{x:clamp(p.x+(r.team===0?1:-1)*W*.45,25,W-25),y:clamp(p.y+(H*.5-p.y)*.4,20,H-20)}:(mate||{x:clamp(p.x+(r.team===0?1:-1)*W*.25,25,W-25),y:H*.5});
  launchFrom(i,target,long?9:5.5,r.type==="throwIn");
