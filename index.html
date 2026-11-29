@@ -252,7 +252,16 @@ function update(step){
     lastGoal=Date.now();resetBall();
    }else{ball.vx*=-.65;ball.x=clamp(ball.x,16,W-16);}
   }
-  if(passTarget<0&&pickupLock<=0&&Math.hypot(ball.vx,ball.vy)<1.5){
+  if(pickupLock<=0){
+   let interceptor=-1,closest=14;
+   players.forEach((q,i)=>{const d=distance(q,ball);if(d<closest){closest=d;interceptor=i;}});
+   if(interceptor>=0){
+    ball.owner=interceptor;ball.vx=0;ball.vy=0;lastKicker=-1;passTarget=-1;
+    if(interceptor%2===0)selected=interceptor/2;
+    else selected=closestBlueToBall();
+   }
+  }
+  if(ball.owner<0&&passTarget<0&&pickupLock<=0&&Math.hypot(ball.vx,ball.vy)<1.5){
    let nearest=-1,best=15;
    players.forEach((q,i)=>{if(i===lastKicker&&pickupLock>0)return;const d=distance(q,ball);if(d<best){best=d;nearest=i;}});
    if(nearest>=0){ball.owner=nearest;ball.vx=0;ball.vy=0;lastKicker=-1;passTarget=-1;if(nearest%2===0)selected=nearest/2;}
@@ -352,7 +361,7 @@ function passBall(power=7.4){
  ball.owner=-1;
  ball.x=p.x+dx/d*20;ball.y=p.y+dy/d*20;
  ball.vx=dx/d*power;ball.vy=dy/d*power;
- lastKicker=selected*2;pickupLock=12;passTarget=targetIndex;passFrames=0;
+ lastKicker=selected*2;pickupLock=10;passTarget=-1;passFrames=0;
  selected=targetIndex/2;
 }
 function bind(id,fn){
