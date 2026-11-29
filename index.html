@@ -59,6 +59,7 @@ let goals=[0,0],lastGoal=0,aiPassCooldown=0,lastObservedOwner=-1;
 
 let ball={x:0,y:0,vx:0,vy:0,owner:-1};
 let pickupLock=0,lastKicker=-1,passTarget=-1,passFrames=0;
+let charge={type:null,start:0};
 
 const blueFormation=[
  [.12,.50],[.27,.27],[.27,.73],
@@ -171,35 +172,44 @@ function updateAI(step){
  const blueChaser=closestBlueToBall();
  const redChaser=players.map((p,i)=>({p,i})).filter(x=>x.p.team===1).reduce((a,b)=>distance(a.p,ball)<distance(b.p,ball)?a:b).i;
  players.forEach((p,i)=>{
-  if(i===selected*2)return;
-  const blue=p.team===0,dir=blue?1:-1;
-  let tx=W*p.ax,ty=H*p.ay;
-  if(!owner){
-   if(i===(blue?blueChaser:redChaser)){tx=ball.x;ty=ball.y;}
-   else {tx+=dir*W*.018;ty+=(ball.y-H*.5)*.045;}
-  }else if(owner.team!==p.team){
-   const chaser=blue?blueChaser:redChaser;
-   if(i===chaser){tx=ball.x+(blue?-15:15);ty=ball.y;}
-   else {tx+=dir*W*.012;ty+=(ball.y-H*p.ay)*.04;}
-  }else if(i!==ball.owner){
-   tx=owner.x+dir*W*.075;
-   ty=H*p.ay+(ball.y-H*.5)*.045;
-   if(Math.abs(ty-owner.y)<H*.09)ty+=p.ay<.5?-H*.10:H*.10;
+  const blue=p.team===0,dir=blue?1:-1,base=blue?blueFormation[p.n-1]:redFormation[p.n-1];
+  if(blue&&i===selected*2)return;
+  if(owner&&i===ball.owner)return;
+  let shift=0;
+  if(!owner)shift=clamp((ball.x-W*.5)*.20,-W*.10,W*.10);
+  else if(owner.team===p.team)shift=clamp((owner.x-W*.5)*.24,-W*.12,W*.12);
+  else shift=clamp((ball.x-W*.5)*.12,-W*.06,W*.06);
+  let tx=W*base[0]+dir*shift;
+  let ty=H*.5+(H*(base[1]-.5))*.88;
+  if(p.n===1){tx=blue?W*.12:W*.88;ty=H*.5+(ball.y-H*.5)*.08;}
+  else if(!owner){
+   if(i===(blue?blueChaser:redChaser)){tx=ball.x+dir*12;ty=ball.y;}
+   else{tx+=dir*W*.025;ty+=(ball.y-H*.5)*.07;}
+  }else if(owner.team===p.team){
+   if(p.n===2||p.n===3){tx+=dir*W*.055;ty+=p.n===2?-H*.035:H*.035;}
+   else if(p.n>=4){tx+=dir*W*.09;ty+=(ball.y-H*.5)*.10;}
+  }else{
+   if(i===(blue?blueChaser:redChaser)){tx=ball.x-dir*16;ty=ball.y;}
+   else if(p.n===2||p.n===3){tx-=dir*W*.035;ty+=(ball.y-H*.5)*.06;}
+   else{tx-=dir*W*.025;ty+=(ball.y-H*.5)*.08;}
   }
-  moveToward(p,clamp(tx,22,W-22),clamp(ty,22,H-22),(blue?1.45:1.5)*step);
+  moveToward(p,clamp(tx,22,W-22),clamp(ty,22,H-22),(blue?1.8:1.95)*step);
  });
- // La IA rival avanza con el balón, pero no corre indefinidamente: busca pase.
+ // El rival conduce con calma y busca un pase a un compañero libre en zona adelantada.
  if(owner&&owner.team===1){
   const carrier=owner;
-  const goalX=W*.12;
-  const targetX=Math.max(W*.20,goalX+W*.08);
-  moveToward(carrier,targetX,clamp(H*.5+(H*.5-ball.y)*.18,H*.30,H*.70),.95*step);
+  const goalX=W*.20;
+  const targetX=Math.max(goalX,carrier.x-W*.10);
+  moveToward(carrier,targetX,clamp(H*.5+(H*.5-ball.y)*.12,H*.32,H*.68),1.05*step);
   const mates=players.filter(q=>q.team===1&&q!==carrier);
-  const forward=mates.filter(q=>q.x<carrier.x-W*.035).sort((a,b)=>distance(a,carrier)-distance(b,carrier));
-  if(aiPassCooldown<=0&&forward.length&& (carrier.x< W*.48 || distance(carrier,players[redChaser])<1)){
-   const target=forward[0],dx=target.x-carrier.x,dy=target.y-carrier.y,d=Math.hypot(dx,dy)||1;
-   ball.owner=-1;ball.x=carrier.x-23;ball.y=carrier.y;
-   ball.vx=dx/d*5.5;ball.vy=dy/d*5.5;lastKicker=players.indexOf(carrier);pickupLock=20;aiPassCooldown=95;
+  const options=mates.map(q=>({q,space:players.filter(z=>z.team===0).reduce((m,z)=>Math.min(m,distance(q,z)),Infinity)}))
+   .filter(v=>v.q.x<carrier.x-W*.025&&v.space>W*.035)
+   .sort((x,y)=>(x.space-distance(x.q,carrier)*.15)-(y.space-distance(y.q,carrier)*.15));
+  if(aiPassCooldown<=0&&options.length&&carrier.x<W*.62){
+   const target=options[0].q,dx=target.x-carrier.x,dy=target.y-carrier.y,d=Math.hypot(dx,dy)||1;
+   ball.owner=-1;ball.x=carrier.x-22;ball.y=carrier.y;
+   ball.vx=dx/d*4.8;ball.vy=dy/d*4.8;
+   lastKicker=players.indexOf(carrier);pickupLock=18;passTarget=-1;aiPassCooldown=110;
   }
  }
 }
@@ -254,6 +264,7 @@ function update(step){
  document.getElementById("score").textContent=goals[0]+" - "+goals[1];
  document.getElementById("shoot").textContent=ball.owner===selected*2?"TIRO":"ENTRADA";
  document.getElementById("fill").style.width=stamina+"%";
+ if(charge.type){const pct=Math.min(100,Math.round((performance.now()-charge.start)/1100*100));document.getElementById(charge.type).textContent=(charge.type==="pass"?"PASE ":"TIRO ")+pct+"%";}
 }
 function drawPlayer(p,i){
  ctx.fillStyle=p.team===0?"#1689f5":"#df4545";
@@ -325,7 +336,7 @@ function shootOrTackle(){
  if(ball.owner===selected*2)shoot(10);
  else tackle();
 }
-function passBall(){
+function passBall(power=7.4){
  const p=players[selected*2];
  if(!p||ball.owner!==selected*2)return;
  const mates=players.filter(q=>q.team===0&&q!==p);
@@ -340,7 +351,7 @@ function passBall(){
  const targetIndex=players.indexOf(target);
  ball.owner=-1;
  ball.x=p.x+dx/d*20;ball.y=p.y+dy/d*20;
- ball.vx=dx/d*7.4;ball.vy=dy/d*7.4;
+ ball.vx=dx/d*power;ball.vy=dy/d*power;
  lastKicker=selected*2;pickupLock=12;passTarget=targetIndex;passFrames=0;
  selected=targetIndex/2;
 }
@@ -351,8 +362,29 @@ function bind(id,fn){
  });
 }
 
-bind("pass",passBall);
-bind("shoot",shootOrTackle);
+function beginCharge(type){
+ if(type==="pass"&&ball.owner!==selected*2)return;
+ if(type==="shoot"&&ball.owner!==selected*2){shootOrTackle();return;}
+ charge={type,start:performance.now()};
+}
+function releaseCharge(){
+ if(!charge.type)return;
+ const held=Math.min(1,(performance.now()-charge.start)/1100);
+ const power=3.2+held*7.8;
+ const type=charge.type;charge={type:null,start:0};
+ if(type==="pass")passBall(power);
+ else shoot(4+held*10);
+ document.getElementById(type).textContent=type==="pass"?"PASE":"TIRO";
+}
+function bindCharge(id,type){
+ const el=document.getElementById(id);
+ el.addEventListener("pointerdown",e=>{e.preventDefault();el.setPointerCapture(e.pointerId);beginCharge(type);});
+ el.addEventListener("pointerup",e=>{e.preventDefault();releaseCharge();});
+ el.addEventListener("pointercancel",releaseCharge);
+ el.addEventListener("lostpointercapture",releaseCharge);
+}
+bindCharge("pass","pass");
+bindCharge("shoot","shoot");
 
 bind("dribble",()=>{
  const p=players[selected*2];
