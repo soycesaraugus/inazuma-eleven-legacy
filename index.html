@@ -171,17 +171,14 @@ function updateAI(step){
  const owner=ball.owner>=0?players[ball.owner]:null;
  const blueChaser=closestBlueToBall();
  const redChaser=players.map((p,i)=>({p,i})).filter(x=>x.p.team===1&&x.p.n!==1).reduce((a,b)=>distance(a.p,ball)<distance(b.p,ball)?a:b).i;
- const bx=clamp((ball.x-W*.5)/(W*.5),-1,1);
- const by=clamp((ball.y-H*.5)/(H*.5),-1,1);
+ const bx=clamp((ball.x-W*.5)/(W*.5),-1,1),by=clamp((ball.y-H*.5)/(H*.5),-1,1);
  players.forEach((p,i)=>{
   const blue=p.team===0;
   if(blue&&i===selected*2)return;
   if(owner&&i===ball.owner)return;
   let tx,ty;
-  if(p.n===1){
-   tx=blue?W*.105:W*.895;ty=H*.5+by*H*.035;
-  }else{
-   // 2-2-2: jugadores 2-3 defensa, 4-5 medio, 6-7 ataque.
+  if(p.n===1){tx=blue?W*.105:W*.895;ty=H*.5+by*H*.035;}
+  else{
    const line=p.n<=3?W*.27:(p.n<=5?W*.46:W*.68);
    const lane=(p.n===2||p.n===4||p.n===6)?-.22:.22;
    const baseX=blue?line:W-line;
@@ -189,39 +186,41 @@ function updateAI(step){
    tx=baseX+(blue?1:-1)*W*clamp(bx*advance,-advance*.65,advance);
    ty=H*(.5+lane)+by*H*(p.n<=3?.035:.065);
    if(!blue){
-    // Marcaje: cada jugador rojo acompaña al azul de su mismo número,
-    // pero se coloca entre su marca y la portería roja.
     const mark=players[(p.n-1)*2];
     if(mark){
      const goalX=W*.91;
-     const towardGoal=mark.x+(goalX-mark.x)*.16;
-     tx=clamp(towardGoal,W*.22,W*.86);
-     ty=clamp(mark.y+(p.n%2===0?-13:13),H*.12,H*.88);
+     tx=clamp(mark.x+(goalX-mark.x)*.16,W*.22,W*.86);
+     ty=clamp(mark.y+(p.n%2===0?-16:16),H*.12,H*.88);
     }
    }
   }
   if(blue){
-   if(!owner&&i===blueChaser){tx=ball.x-W*.018;ty=ball.y;}
-   else if(owner&&owner.team===1&&i===blueChaser){tx=ball.x-W*.02;ty=ball.y;}
-   else if(owner&&owner.team===0&&p.n>=6&&i!==owner.index){tx+=W*.025;}
+   if((!owner||owner.team===1)&&i===blueChaser){tx=ball.x-W*.018;ty=ball.y;}
+   if(owner&&owner.team===0&&p.n>=6&&i!==ball.owner){tx+=W*.025;}
   }else{
    if(!owner&&i===redChaser){tx=ball.x+W*.018;ty=ball.y;}
    if(owner&&owner.team===0&&i===redChaser){tx=owner.x+W*.025;ty=owner.y;}
   }
-  moveToward(p,clamp(tx,22,W-22),clamp(ty,22,H-22),(blue?1.25:1.45)*step);
+  moveToward(p,clamp(tx,22,W-22),clamp(ty,22,H-22),(blue?1.3:1.5)*step);
  });
- // El portador rival avanza solo unos metros y su equipo acompaña sin romper líneas.
  if(owner&&owner.team===1){
-  moveToward(owner,Math.max(W*.20,owner.x-W*.055),clamp(H*.5+(H*.5-ball.y)*.10,H*.34,H*.66),.75*step);
-  const mates=players.filter(q=>q.team===1&&q!==owner&&q.n>=4);
-  const options=mates.map(q=>({q,space:players.filter(z=>z.team===0).reduce((m,z)=>Math.min(m,distance(q,z)),Infinity)}))
-   .filter(v=>v.q.x<owner.x-W*.025&&v.space>W*.045)
-   .sort((x,y)=>y.space-x.space);
-  if(aiPassCooldown<=0&&options.length&&owner.x<W*.62){
+  // El portador progresa con control; sus compañeros se abren para ofrecer líneas de pase.
+  moveToward(owner,Math.max(W*.18,owner.x-W*.045),clamp(H*.5+(H*.5-ball.y)*.10,H*.30,H*.70),.8*step);
+  const mates=players.filter(q=>q.team===1&&q!==owner&&q.n!==1);
+  const options=mates.map(q=>{
+   const nearestBlue=players.filter(z=>z.team===0).reduce((m,z)=>Math.min(m,distance(q,z)),Infinity);
+   const forward=owner.x-q.x;
+   const lateral=Math.abs(q.y-owner.y);
+   const score=forward*.75+Math.min(nearestBlue,W*.25)*.35-lateral*.12-distance(q,owner)*.10;
+   return {q,score,forward};
+  }).filter(v=>v.q.x<owner.x+W*.025&&distance(v.q,owner)<W*.58)
+    .sort((x,y)=>y.score-x.score);
+  const pressured=players.some(q=>q.team===0&&distance(q,owner)<W*.13);
+  if(aiPassCooldown<=0&&options.length&&(pressured||owner.x<W*.58||Math.random()<.003)){
    const target=options[0].q,dx=target.x-owner.x,dy=target.y-owner.y,d=Math.hypot(dx,dy)||1;
-   ball.owner=-1;ball.x=owner.x-22;ball.y=owner.y;
-   ball.vx=dx/d*4.6;ball.vy=dy/d*4.6;
-   lastKicker=players.indexOf(owner);pickupLock=18;passTarget=-1;aiPassCooldown=115;
+   ball.owner=-1;ball.x=owner.x-21;ball.y=owner.y;
+   ball.vx=dx/d*4.5;ball.vy=dy/d*4.5;
+   lastKicker=players.indexOf(owner);pickupLock=14;passTarget=-1;aiPassCooldown=85;
   }
  }
 }
@@ -265,9 +264,9 @@ function update(step){
    }else{ball.vx*=-.65;ball.x=clamp(ball.x,16,W-16);}
   }
   if(pickupLock<=0){
-   let interceptor=-1,closest=14;
+   let interceptor=-1,closest=20;
    players.forEach((q,i)=>{const d=distance(q,ball);if(d<closest){closest=d;interceptor=i;}});
-   if(interceptor>=0){
+   if(interceptor>=0&&Math.hypot(ball.vx,ball.vy)<9){
     ball.owner=interceptor;ball.vx=0;ball.vy=0;lastKicker=-1;passTarget=-1;
     if(interceptor%2===0)selected=interceptor/2;
     else selected=closestBlueToBall();
@@ -281,6 +280,7 @@ function update(step){
  }
  // Cambio automático: al perder la posesión o quedar el balón libre, selecciona al azul más cercano.
  if(ball.owner!==lastObservedOwner&&ball.owner>=0&&players[ball.owner]?.team===1)selected=closestBlueToBall();
+ if(selected<0||selected>6)selected=closestBlueToBall();
  lastObservedOwner=ball.owner;
  document.getElementById("score").textContent=goals[0]+" - "+goals[1];
  document.getElementById("shoot").textContent=ball.owner===selected*2?"TIRO":"ENTRADA";
@@ -302,7 +302,7 @@ function drawPlayer(p,i){
  ctx.textAlign="center";
  ctx.fillText(p.n,p.x,p.y+4);
 
- if(i===selected*2){
+ if(p.team===0&&i===selected*2){
   ctx.strokeStyle="#ffe66d";
   ctx.lineWidth=3;
   ctx.beginPath();
