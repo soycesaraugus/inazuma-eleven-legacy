@@ -606,18 +606,27 @@ function update(step){
 }
 let animationClock=0;
 function drawApolo(p,targetCtx=ctx){
- const c=targetCtx,phase=p._animPhase||0,action=p.actionTime>0?p.action:null;
+ const c=targetCtx,action=p.actionTime>0?p.action:null;
+ const dx=p._drawX===undefined?0:p.x-p._drawX,dy=p._drawY===undefined?0:p.y-p._drawY;
+ const moving=Math.hypot(dx,dy)>.12;
+ const hasBall=ball.owner===players.indexOf(p);
+ p._animPhase=(p._animPhase||0)+(moving?(hasBall?.30:.47):.035);
+ p._drawX=p.x;p._drawY=p.y;
+ const phase=p._animPhase,run=Math.sin(phase),run2=Math.sin(phase+Math.PI),fast=Math.abs(run);
  const t=action?Math.max(0,Math.min(1,1-p.actionTime/(p.actionDuration||.5))):0;
- const pulse=Math.sin(t*Math.PI),run=Math.sin(phase),fast=Math.abs(run);
+ const pulse=Math.sin(t*Math.PI);
  const dir=Math.atan2(p.fy||0,p.fx||1);
- let lean=action==="shoot"?-.34*pulse:action==="pass"?-.22*pulse:action==="tackle"?.42*pulse:action==="dribble"?Math.sin(t*Math.PI*4)*.18:Math.min(.18,Math.hypot(p._drawX===undefined?0:p.x-p._drawX,p._drawY===undefined?0:p.y-p._drawY)*.08);
- const bob=action==="shoot"?Math.sin(t*Math.PI)*3:action==="celebrate"?Math.abs(Math.sin(animationClock*9))*3:fast*1.8;
+ const lean=action==="shoot"?-.34*pulse:action==="pass"?-.22*pulse:action==="tackle"?.42*pulse:action==="dribble"?Math.sin(t*Math.PI*4)*.18:moving?(hasBall?.13:.07):0;
+ const stride=action==="shoot"?pulse:action==="pass"?pulse*.55:action==="tackle"?pulse*.8:moving?run:Math.sin(animationClock*1.6)*.025;
+ const bob=action==="shoot"?Math.sin(t*Math.PI)*3:action==="celebrate"?Math.abs(Math.sin(animationClock*9))*3:moving?(hasBall?1.25:2.0)*Math.abs(run):Math.sin(animationClock*1.6)*.25;
  c.save();c.translate(p.x,p.y-bob);c.rotate(dir+Math.PI/2);c.scale(1.28,1.28);
  // Sombra y carrera con zancada visible
  c.fillStyle="rgba(0,0,0,.25)";c.beginPath();c.ellipse(0,11+bob,10,4,0,0,Math.PI*2);c.fill();
- const kick=action==="shoot"?pulse:action==="pass"?pulse*.55:action==="tackle"?pulse*.8:action==="dribble"?Math.sin(t*Math.PI*4):run;
- const legL=action==="shoot"?-kick*7:action==="pass"?-kick*5:action==="tackle"?-8*pulse:kick*5;
- const legR=action==="shoot"?kick*9:action==="pass"?kick*5:action==="tackle"?8*pulse:-kick*5;
+ const kick=action==="shoot"?pulse:action==="pass"?pulse*.55:action==="tackle"?pulse*.8:action==="dribble"?Math.sin(t*Math.PI*4):stride;
+ // Carrera libre: zancada amplia. Con balón: pasos cortos y rápidos para mantener el control.
+ const strideScale=hasBall?3.6:6.8;
+ const legL=action==="shoot"?-kick*7:action==="pass"?-kick*5:action==="tackle"?-8*pulse:kick*strideScale;
+ const legR=action==="shoot"?kick*9:action==="pass"?kick*5:action==="tackle"?8*pulse:-kick*strideScale;
  c.lineCap="round";c.lineJoin="round";
  // Piernas, medias y botas
  c.strokeStyle="#17243a";c.lineWidth=4.2;c.beginPath();
@@ -634,8 +643,15 @@ function drawApolo(p,targetCtx=ctx){
  // Brazos articulados: balanceo, pase, tiro y celebración
  const arm=action==="celebrate"?-1.15:action==="shoot"?-.95*pulse:action==="pass"?.9*pulse:action==="tackle"?1.25*pulse:run*.55;
  c.strokeStyle="#e8b28e";c.lineWidth=3.2;c.beginPath();
- c.moveTo(-7,-6);c.lineTo(-11+Math.sin(arm)*3,-2+Math.cos(arm)*4);c.lineTo(-10+Math.sin(arm)*5,2+Math.cos(arm)*5);
- c.moveTo(7,-6);c.lineTo(11-Math.sin(arm)*3,-2-Math.cos(arm)*4);c.lineTo(10-Math.sin(arm)*5,2-Math.cos(arm)*5);c.stroke();
+ if(hasBall&&moving&& !action){
+  // Brazo interior recogido para proteger el balón; el exterior bombea al correr.
+  c.moveTo(-7,-6);c.lineTo(-10,-3);c.lineTo(-8,0);
+  c.moveTo(7,-6);c.lineTo(11-Math.sin(arm)*3,-2-Math.cos(arm)*4);c.lineTo(10-Math.sin(arm)*5,2-Math.cos(arm)*5);
+ }else{
+  c.moveTo(-7,-6);c.lineTo(-11+Math.sin(arm)*3,-2+Math.cos(arm)*4);c.lineTo(-10+Math.sin(arm)*5,2+Math.cos(arm)*5);
+  c.moveTo(7,-6);c.lineTo(11-Math.sin(arm)*3,-2-Math.cos(arm)*4);c.lineTo(10-Math.sin(arm)*5,2-Math.cos(arm)*5);
+ }
+ c.stroke();
  c.restore();
  // Cuello y rostro
  c.fillStyle="#e8b28e";c.fillRect(-2,-11,4,4);
