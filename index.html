@@ -637,16 +637,40 @@ function drawApolo(p,targetCtx=ctx){
  c.moveTo(-7,-6);c.lineTo(-11+Math.sin(arm)*3,-2+Math.cos(arm)*4);c.lineTo(-10+Math.sin(arm)*5,2+Math.cos(arm)*5);
  c.moveTo(7,-6);c.lineTo(11-Math.sin(arm)*3,-2-Math.cos(arm)*4);c.lineTo(10-Math.sin(arm)*5,2-Math.cos(arm)*5);c.stroke();
  c.restore();
- // Cuello, cabeza y cabello castaño con mechón rubio
+ // Cuello y rostro
  c.fillStyle="#e8b28e";c.fillRect(-2,-11,4,4);
- c.fillStyle="#f0c39e";c.strokeStyle="#20202a";c.lineWidth=1.2;c.beginPath();c.ellipse(0,-15,6.5,7,0,0,Math.PI*2);c.fill();c.stroke();
- // Cabello blanco/platinado con mechones negros pequeños intercalados.
- c.fillStyle="#f4f5f7";c.beginPath();c.moveTo(-7,-16);c.lineTo(-9,-23);c.lineTo(-5,-21);c.lineTo(-2,-26);c.lineTo(1,-22);c.lineTo(5,-25);c.lineTo(8,-20);c.lineTo(7,-14);c.lineTo(3,-17);c.lineTo(-3,-16);c.closePath();c.fill();
- c.fillStyle="#20232b";
- c.beginPath();c.moveTo(-7,-20);c.lineTo(-8,-23);c.lineTo(-5,-21);c.lineTo(-4,-17);c.closePath();c.fill();
- c.beginPath();c.moveTo(0,-22);c.lineTo(2,-25);c.lineTo(4,-22);c.lineTo(3,-18);c.closePath();c.fill();
- c.beginPath();c.moveTo(6,-20);c.lineTo(8,-20);c.lineTo(7,-16);c.lineTo(5,-17);c.closePath();c.fill();
- c.fillStyle="#20202a";c.beginPath();c.arc(-2,-15,1,0,Math.PI*2);c.arc(2,-15,1,0,Math.PI*2);c.fill();
+ c.fillStyle="#f0c39e";c.strokeStyle="#20202a";c.lineWidth=1.1;c.beginPath();c.ellipse(0,-15,6.5,7,0,0,Math.PI*2);c.fill();c.stroke();
+ // Ojos azules intensos, visibles incluso en el sprite pequeño.
+ c.fillStyle="#fff";c.beginPath();c.ellipse(-2.8,-16,1.55,1.05,-.12,0,Math.PI*2);c.ellipse(2.8,-16,1.55,1.05,.12,0,Math.PI*2);c.fill();
+ c.fillStyle="#168fe8";c.beginPath();c.arc(-2.6,-16,0.82,0,Math.PI*2);c.arc(2.6,-16,0.82,0,Math.PI*2);c.fill();
+ c.fillStyle="#102c55";c.beginPath();c.arc(-2.6,-16,.38,0,Math.PI*2);c.arc(2.6,-16,.38,0,Math.PI*2);c.fill();
+ // Wolf cut corto: base oscura en capas y mechones blancos peinados y superpuestos.
+ const hairSway=Math.sin(phase*1.8)*.45;
+ c.fillStyle="#171a22";c.beginPath();
+ c.moveTo(-6,-17);c.quadraticCurveTo(-11,-21,-8,-26);c.quadraticCurveTo(-5,-29,-1,-27);
+ c.quadraticCurveTo(5,-29,9,-24);c.quadraticCurveTo(11,-20,7,-15);
+ c.lineTo(9,-11);c.lineTo(5,-13);c.lineTo(3,-9);c.lineTo(0,-13);c.lineTo(-4,-10);c.lineTo(-6,-14);c.lineTo(-9,-12);c.closePath();c.fill();
+ // Capas inferiores negras, separadas en mechones finos.
+ c.strokeStyle="#11151d";c.lineWidth=2.3;c.lineCap="round";
+ for(let k=0;k<5;k++){const x=-7+k*3.3;c.beginPath();c.moveTo(x,-19);c.quadraticCurveTo(x+hairSway,-14,x+(k%2?2:-2),-11-(k%3));c.stroke();}
+ // Capa superior blanca/plata, con mechones definidos y ordenados.
+ c.fillStyle="#f5f6f8";c.beginPath();
+ c.moveTo(-7,-18);c.quadraticCurveTo(-11,-23,-7,-27);c.quadraticCurveTo(-4,-30,0,-27);
+ c.quadraticCurveTo(5,-30,8,-25);c.quadraticCurveTo(10,-21,6,-17);
+ c.quadraticCurveTo(4,-19,2,-22);c.quadraticCurveTo(1,-18,-1,-17);
+ c.quadraticCurveTo(-3,-20,-5,-17);c.closePath();c.fill();
+ c.strokeStyle="#c4cbd5";c.lineWidth=.65;
+ for(let k=0;k<5;k++){const x=-6+k*3;c.beginPath();c.moveTo(x,-24);c.quadraticCurveTo(x+1,-21,x+(k%2?2:-1),-18);c.stroke();}
+ // Mechones negros intercalados sobre el blanco, nunca un bloque plano.
+ c.fillStyle="#20232c";
+ c.beginPath();c.moveTo(-5,-25);c.quadraticCurveTo(-3,-28,-1,-27);c.lineTo(-2,-22);c.quadraticCurveTo(-4,-20,-5,-18);c.closePath();c.fill();
+ c.beginPath();c.moveTo(1,-27);c.quadraticCurveTo(4,-29,6,-25);c.lineTo(3,-22);c.quadraticCurveTo(2,-23,1,-27);c.closePath();c.fill();
+ c.beginPath();c.moveTo(6,-23);c.quadraticCurveTo(10,-23,8,-19);c.lineTo(5,-17);c.closePath();c.fill();
+ // Flequillo blanco y negro en capas que enmarca la frente.
+ c.fillStyle="#f8f8fa";c.beginPath();c.moveTo(-6,-22);c.quadraticCurveTo(-3,-25,0,-23);c.lineTo(-1,-18);c.quadraticCurveTo(-3,-19,-4,-17);c.closePath();c.fill();
+ c.beginPath();c.moveTo(0,-23);c.quadraticCurveTo(4,-25,6,-21);c.lineTo(3,-17);c.quadraticCurveTo(2,-19,0,-18);c.closePath();c.fill();
+ c.fillStyle="#171a22";c.beginPath();c.moveTo(-1,-23);c.quadraticCurveTo(1,-25,3,-23);c.lineTo(1,-19);c.closePath();c.fill();
+ c.beginPath();c.moveTo(5,-21);c.lineTo(8,-22);c.lineTo(6,-17);c.closePath();c.fill();
  // Indicador de jugador activo y aura breve al ejecutar acción
  c.restore();
 }
