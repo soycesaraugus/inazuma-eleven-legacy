@@ -73,7 +73,7 @@ let W=0,H=0,viewW=0,viewH=0,pixelRatio=1,seconds=0,stamina=100;
 const CAMERA_ZOOM=1.28;
 let cameraX=0,cameraY=0;
 let players=[],selected=3,joy={x:0,y:0};
-let goals=[0,0],lastGoal=0,aiPassCooldown=0,lastObservedOwner=-1,aiTackleCooldown=0,aiShotCooldown=0;
+let goals=[0,0],lastGoal=0,aiPassCooldown=0,lastObservedOwner=-1,aiTackleCooldown=0,aiShotCooldown=0,dribbleCooldown=0;
 
 let ball={x:0,y:0,vx:0,vy:0,owner:-1};
 let pickupLock=0,lastKicker=-1,passTarget=-1,passFrames=0,redPossessionFrames=0;
@@ -397,6 +397,7 @@ function updateAI(step){
 }
 function update(step){
  const dt=step/60;
+ dribbleCooldown=Math.max(0,dribbleCooldown-step);
  if(restart){restart.time-=dt;aiRestartDelay-=step;if(restart.team===1&&(aiRestartDelay<=0||restart.time<=0))executeRestart(restart.type==="goalKick"||Math.random()<.38);else if(restart.team===0&&restart.time<=0)executeRestart(false);}
  if(keeperHands>=0){keeperTime-=dt;const keeper=players[keeperHands];if(keeper&&keeper.team===1&&keeperTime<=6.8){const nearby=players.filter(p=>p.team===0&&p.n!==1).reduce((m,p)=>Math.min(m,distance(p,keeper)),Infinity);const mate=targetMate(1,keeperHands,0);if(nearby<65)keeperAction("shoot");else if(mate&&distance(mate,keeper)<H*.24)keeperAction("pass");else keeperAction(Math.random()<.5?"dribble":"shoot");}else if(keeperTime<=0)keeperAction("pass");}
  const controlled=players[selected*2];
@@ -606,9 +607,10 @@ bindCharge("shoot","shoot");
 
 bind("dribble",()=>{
  if(keeperHands===selected*2){keeperAction("dribble");return;}
- if(restart)return;
+ if(restart||dribbleCooldown>0)return;
  const p=players[selected*2];
  if(!p||ball.owner!==selected*2)return;
+ dribbleCooldown=180; // Tres segundos a 60 FPS.
  if(Math.hypot(joy.x,joy.y)>.08){
   p.x=clamp(p.x+joy.x*20,20,W-20);p.y=clamp(p.y+joy.y*20,20,H-20);
   ball.x=p.x+joy.x*18;ball.y=p.y+joy.y*18;
