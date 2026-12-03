@@ -285,7 +285,15 @@ function beginRestart(type,team,x,y){
  ball={x:restart.x,y:restart.y,vx:0,vy:0,owner:-1};
  passTarget=-1;pickupLock=999;receiverChoice=0;aiRestartDelay=45;
  // El ejecutor queda detrás del balón, también para el saque automático rival.
- const p=players[i];p.x=restart.x-(team===0?20:-20);p.y=restart.y;
+ const p=players[i];
+ // Durante cualquier reanudación, cada equipo espera en su propio campo.
+ players.forEach((q,j)=>{
+  if(j===i)return;
+  q.x=team===0
+   ?(q.team===0?Math.min(q.x,W*.49):Math.max(q.x,W*.51))
+   :(q.team===0?Math.min(q.x,W*.49):Math.max(q.x,W*.51));
+ });
+ p.x=restart.x-(team===0?20:-20);p.y=restart.y;
  if(team===0)selected=i/2;
 }
 function executeRestart(long=false){
@@ -484,8 +492,7 @@ function update(step){
   else stamina=Math.min(100,stamina+.07*step);
   if(ball.owner===selected*2){const m=Math.hypot(joy.x,joy.y);const dx=m>.15?joy.x/m:(controlled.fx||1);const dy=m>.15?joy.y/m:(controlled.fy||0);const tx=controlled.x+dx*23,ty=controlled.y+dy*23;ball.vx+=(tx-ball.x)*.16;ball.vy+=(ty-ball.y)*.16;ball.x+=ball.vx*step;ball.y+=ball.vy*step;ball.vx*=.72;ball.vy*=.72;}
  }
- updateAI(step);
- resolvePlayerCollisions();
+ if(!restart){updateAI(step);resolvePlayerCollisions();}
  if(restart){ball.x=restart.x;ball.y=restart.y;ball.vx=0;ball.vy=0;const ex=players[restart.executor];if(ex){ex.x=restart.x-(restart.team===0?20:-20);ex.y=restart.y;}}
  else if(ball.owner>=0){
   const carrier=players[ball.owner];
