@@ -82,6 +82,10 @@ let goals=[0,0],lastGoal=0,aiPassCooldown=0,lastObservedOwner=-1,aiTackleCooldow
 let ball={x:0,y:0,vx:0,vy:0,owner:-1};
 let pickupLock=0,lastKicker=-1,passTarget=-1,passFrames=0,redPossessionFrames=0;
 let charge={type:null,start:0};
+function playPlayerAction(index,action,duration){
+ const p=players[index];if(!p)return;
+ p.action=action;p.actionTime=duration;p.actionDuration=duration;p.actionPhase=0;
+}
 let toastTimer=null;
 function actionFeedback(label,ok){
  const el=document.getElementById("actionToast");if(!el)return;
@@ -406,6 +410,7 @@ function updateAI(step){
 }
 function update(step){
  const dt=step/60;
+ players.forEach(p=>{if(p.actionTime>0){p.actionTime=Math.max(0,p.actionTime-dt);p.actionPhase=(p.actionPhase||0)+dt;if(p.actionTime===0)p.action=null;}});
  const switchButton=document.getElementById("switch");
  if(switchButton){const hasBall=ball.owner===selected*2||keeperHands===selected*2;switchButton.style.display=hasBall?"none":"";}
  dribbleCooldown=Math.max(0,dribbleCooldown-step);
@@ -448,7 +453,7 @@ function update(step){
   if(ball.x<15||ball.x>W-15){
    if(ball.y>H*.34&&ball.y<H*.66&&Date.now()-lastGoal>1200){
     if(ball.x<15)goals[1]++;else goals[0]++;
-    lastGoal=Date.now();resetBall(ball.x<15?0:1);
+    lastGoal=Date.now();playPlayerAction(lastKicker,"celebrate",1.35);resetBall(ball.x<15?0:1);
    }else{const atLeft=ball.x<15;const defending=atLeft?0:1;const corner=lastTouchTeam===defending;beginRestart(corner?"corner":"goalKick",corner?1-defending:defending,atLeft?16:W-16,corner?(ball.y<H/2?16:H-16):H/2);return;}
   }
   if(pickupLock<=0){
@@ -482,8 +487,11 @@ function drawPlayer(p,i){
  p._drawX=p.x;p._drawY=p.y;
  const moving=Math.hypot(dx,dy)>.12;
  p._animPhase=(p._animPhase||0)+(moving?.42:.055);
- const swing=moving?Math.sin(p._animPhase)*.72:Math.sin(animationClock*2.1)*.045;
- const bob=moving?Math.abs(Math.sin(p._animPhase))*1.5:Math.sin(animationClock*2.1)*.35;
+ const action=p.actionTime>0?p.action:null;
+ const t=action?1-p.actionTime/p.actionDuration:0;
+ const pulse=action?Math.sin(Math.min(1,t*1.4)*Math.PI):0;
+ const swing=action==="shoot"?-1.05*pulse:action==="pass"?-.78*pulse:action==="tackle"?1.05*pulse:action==="dribble"?.9*Math.sin(t*Math.PI*3):moving?Math.sin(p._animPhase)*.72:Math.sin(animationClock*2.1)*.045;
+ const bob=action==="shoot"?Math.sin(t*Math.PI)*2.4:action==="tackle"?Math.sin(t*Math.PI)*1.8:action==="celebrate"?Math.abs(Math.sin(animationClock*9))*2.2:moving?Math.abs(Math.sin(p._animPhase))*1.5:Math.sin(animationClock*2.1)*.35;
  const facing=Math.atan2(p.fy||0,p.fx===undefined?1:p.fx);
  ctx.save();ctx.translate(p.x,p.y-bob);ctx.scale(scale,scale);
  // Sombra dinámica
@@ -491,17 +499,28 @@ function drawPlayer(p,i){
  // Piernas articuladas y botas
  ctx.lineCap="round";ctx.lineWidth=4;ctx.strokeStyle=trim;
  ctx.beginPath();
- ctx.moveTo(-3,2);ctx.lineTo(-3+Math.sin(swing)*5,8);ctx.lineTo(-3+Math.sin(swing)*7,11);
- ctx.moveTo(3,2);ctx.lineTo(3-Math.sin(swing)*5,8);ctx.lineTo(3-Math.sin(swing)*7,11);ctx.stroke();
+ const kickLeg=action==="shoot"||action==="pass"?Math.max(0,pulse):0;
+ ctx.moveTo(-3,2);ctx.lineTo(-3+Math.sin(swing)*5-kickLeg*4,8-kickLeg*2);ctx.lineTo(-3+Math.sin(swing)*7-kickLeg*7,11-kickLeg*4);
+ ctx.moveTo(3,2);ctx.lineTo(3-Math.sin(swing)*5+kickLeg*4,8+kickLeg*2);ctx.lineTo(3-Math.sin(swing)*7+kickLeg*7,11+kickLeg*4);ctx.stroke();
  ctx.strokeStyle=blue?"#f7f7ff":"#191919";ctx.lineWidth=3;
  ctx.beginPath();ctx.moveTo(-3+Math.sin(swing)*7,11);ctx.lineTo(-7+Math.sin(swing)*7,12);ctx.moveTo(3-Math.sin(swing)*7,11);ctx.lineTo(7-Math.sin(swing)*7,12);ctx.stroke();
  // Torso y brazos con balanceo
- ctx.save();ctx.rotate(moving?Math.sin(p._animPhase)*.055:0);
+ ctx.save();ctx.rotate(action==="shoot"?-.20*pulse:action==="pass"?-.12*pulse:action==="tackle"?.22*pulse:action==="celebrate"?-.08: moving?Math.sin(p._animPhase)*.055:0);
  ctx.fillStyle=jersey;ctx.strokeStyle=trim;ctx.lineWidth=1.4;
  ctx.beginPath();ctx.moveTo(-7,-8);ctx.lineTo(7,-8);ctx.lineTo(9,3);ctx.lineTo(5,6);ctx.lineTo(-5,6);ctx.lineTo(-9,3);ctx.closePath();ctx.fill();ctx.stroke();
  ctx.strokeStyle=blue?"#fff":"#25252d";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-5,-6);ctx.lineTo(5,2);ctx.stroke();
  ctx.strokeStyle=blue?"#f0c6a5":"#dba984";ctx.lineWidth=3;
- ctx.beginPath();ctx.moveTo(-7,-6);ctx.lineTo(-10+Math.sin(swing)*3,1+Math.cos(swing)*2);ctx.moveTo(7,-6);ctx.lineTo(10-Math.sin(swing)*3,1-Math.cos(swing)*2);ctx.stroke();
+ ctx.beginPath();
+ if(action==="celebrate"){
+  ctx.moveTo(-7,-6);ctx.lineTo(-11,-14);ctx.lineTo(-8,-19);
+  ctx.moveTo(7,-6);ctx.lineTo(11,-14);ctx.lineTo(8,-19);
+ }else if(action==="tackle"){
+  ctx.moveTo(-7,-6);ctx.lineTo(-13,-2);ctx.moveTo(7,-6);ctx.lineTo(12,-1);
+ }else{
+  ctx.moveTo(-7,-6);ctx.lineTo(-10+Math.sin(swing)*3,1+Math.cos(swing)*2);
+  ctx.moveTo(7,-6);ctx.lineTo(10-Math.sin(swing)*3,1-Math.cos(swing)*2);
+ }
+ ctx.stroke();
  ctx.restore();
  // Cabeza y mechón rubio característico de Apolo (azul #10)
  ctx.save();ctx.rotate(moving?Math.sin(p._animPhase)*.035:Math.sin(animationClock*1.6)*.018);
@@ -544,6 +563,7 @@ function shoot(power){
  if(restart||keeperHands>=0)return;
  const p=players[selected*2];
  if(!p||p.n===1||ball.owner!==selected*2)return;
+ playPlayerAction(selected*2,"shoot",.62);
  // El tiro apunta a portería; el joystick permite ajustar la altura.
  const aimY=clamp(H*.5+joy.y*H*.19,H*.30,H*.70);
  const accuracy=clamp(.72+(p.n>=6?.08:0),.68,.84);
@@ -559,6 +579,7 @@ function tackle(){
  if(restart||keeperHands>=0)return;
  const index=selected*2,p=players[index];
  if(!p||ball.owner===index)return;
+ playPlayerAction(index,"tackle",.48);
  if(ball.owner<0){
   if(distance(p,ball)<=34){
    receiveBall(index,lastTouchTeam);
@@ -595,6 +616,7 @@ function passBall(power=7.4){
   if(forward>-.72&&score>best){best=score;target=v.q;}
  });
  if(!target)return;
+ playPlayerAction(selected*2,"pass",.42);
  const tx=target.x-p.x,ty=target.y-p.y,dist=Math.hypot(tx,ty)||1;
  const targetIndex=players.indexOf(target);
  ball.owner=-1;lastTouchTeam=0;
@@ -640,7 +662,7 @@ bind("dribble",()=>{
  if(restart||dribbleCooldown>0)return;
  const p=players[selected*2];
  if(!p||ball.owner!==selected*2)return;
- dribbleCooldown=180; // Tres segundos a 60 FPS.
+ dribbleCooldown=180; // Tres segundos a 60 FPS.\n playPlayerAction(selected*2,"dribble",.46);
  if(Math.hypot(joy.x,joy.y)>.08){
   p.x=clamp(p.x+joy.x*20,20,W-20);p.y=clamp(p.y+joy.y*20,20,H-20);
   ball.x=p.x+joy.x*18;ball.y=p.y+joy.y*18;
