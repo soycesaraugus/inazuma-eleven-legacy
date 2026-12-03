@@ -853,7 +853,7 @@ function passBall(power=4.2){
  if(restart||keeperHands>=0)return;
  const p=players[selected*2];
  if(!p||ball.owner!==selected*2)return;
- let dx=joy.x,dy=joy.y;
+ let dx=-joy.y,dy=-joy.x;
  if(Math.hypot(dx,dy)<.2){dx=p.fx||1;dy=p.fy||0;}
  const mag=Math.hypot(dx,dy)||1;dx/=mag;dy/=mag;
  const mates=players.map((q,i)=>({q,i})).filter(v=>v.q.team===0&&v.q!==p);
