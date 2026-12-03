@@ -640,8 +640,12 @@ function drawApolo(p,targetCtx=ctx){
  // Cuello, cabeza y cabello castaño con mechón rubio
  c.fillStyle="#e8b28e";c.fillRect(-2,-11,4,4);
  c.fillStyle="#f0c39e";c.strokeStyle="#20202a";c.lineWidth=1.2;c.beginPath();c.ellipse(0,-15,6.5,7,0,0,Math.PI*2);c.fill();c.stroke();
- c.fillStyle="#754321";c.beginPath();c.moveTo(-7,-16);c.lineTo(-9,-23);c.lineTo(-4,-20);c.lineTo(-1,-25);c.lineTo(2,-21);c.lineTo(7,-23);c.lineTo(7,-14);c.lineTo(3,-17);c.lineTo(-3,-16);c.closePath();c.fill();
- c.fillStyle="#f7df9a";c.beginPath();c.moveTo(-3,-19);c.lineTo(-1,-26);c.lineTo(3,-23);c.lineTo(1,-17);c.closePath();c.fill();
+ // Cabello blanco/platinado con mechones negros pequeños intercalados.
+ c.fillStyle="#f4f5f7";c.beginPath();c.moveTo(-7,-16);c.lineTo(-9,-23);c.lineTo(-5,-21);c.lineTo(-2,-26);c.lineTo(1,-22);c.lineTo(5,-25);c.lineTo(8,-20);c.lineTo(7,-14);c.lineTo(3,-17);c.lineTo(-3,-16);c.closePath();c.fill();
+ c.fillStyle="#20232b";
+ c.beginPath();c.moveTo(-7,-20);c.lineTo(-8,-23);c.lineTo(-5,-21);c.lineTo(-4,-17);c.closePath();c.fill();
+ c.beginPath();c.moveTo(0,-22);c.lineTo(2,-25);c.lineTo(4,-22);c.lineTo(3,-18);c.closePath();c.fill();
+ c.beginPath();c.moveTo(6,-20);c.lineTo(8,-20);c.lineTo(7,-16);c.lineTo(5,-17);c.closePath();c.fill();
  c.fillStyle="#20202a";c.beginPath();c.arc(-2,-15,1,0,Math.PI*2);c.arc(2,-15,1,0,Math.PI*2);c.fill();
  // Indicador de jugador activo y aura breve al ejecutar acción
  c.restore();
