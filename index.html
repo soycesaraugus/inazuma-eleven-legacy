@@ -10,7 +10,9 @@
 body{margin:0;background:#101c28;color:white;font-family:Arial;overflow:hidden}
 #game{height:100dvh;width:100vw;display:flex;flex-direction:column}
 header{height:45px;flex-shrink:0;display:flex;align-items:center;justify-content:space-around;background:#111d29;font-weight:bold;font-size:clamp(12px,2.5vw,20px)}
-canvas{width:100%;flex:1;min-height:0;display:block}
+canvas{width:100%;height:0;flex:1 1 auto;min-height:0;display:block}
+#field{background:#176b43;touch-action:none}
+#game{min-height:100dvh;min-width:100vw;overflow:hidden}
 #actionToast{position:absolute;z-index:8;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 74px);transform:translateX(-50%);max-width:78%;padding:7px 13px;border-radius:18px;background:rgba(8,16,28,.62);color:#fff;font:700 11px/1.25 Arial,sans-serif;letter-spacing:.35px;text-align:center;opacity:0;pointer-events:none;transition:opacity .18s ease;white-space:nowrap}
 #actionToast.show{opacity:.82}
 #actionToast.ok{border:1px solid rgba(105,235,153,.45)}
@@ -868,25 +870,36 @@ function renderRoster(){
 }
 function renderPlayerCard(){
  const source=players[menuPlayer*2];if(!source)return;
- document.getElementById("playerName").textContent=rosterNames[menuPlayer].name;
- document.getElementById("playerInfo").textContent="Dorsal "+rosterNames[menuPlayer].number+" · "+rosterNames[menuPlayer].role;
- const canvas=document.getElementById("playerPreview"),r=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);
- canvas.width=Math.max(1,r.width*ratio);canvas.height=Math.max(1,r.height*ratio);
- const c=canvas.getContext("2d");c.setTransform(ratio,0,0,ratio,0,0);
- c.clearRect(0,0,r.width,r.height);
- const p={...source,x:r.width/2,y:r.height*.72,fx:0,fy:-1,_drawX:undefined,_drawY:undefined,action:null,actionTime:0};
+ const info=rosterNames[menuPlayer];
+ document.getElementById("playerName").textContent=info.name;
+ document.getElementById("playerInfo").textContent="Dorsal "+info.number+" · "+info.role;
+ const canvas=document.getElementById("playerPreview");
+ const r=canvas.getBoundingClientRect(),ratio=Math.min(window.devicePixelRatio||1,2);
+ const w=Math.max(1,Math.floor(r.width)),h=Math.max(1,Math.floor(r.height));
+ if(!w||!h)return;
+ canvas.width=w*ratio;canvas.height=h*ratio;
+ const c=canvas.getContext("2d");c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,w,h);
+ const p={...source,n:info.number===10?7:menuPlayer+1,x:w/2,y:h*.72,fx:0,fy:-1,_drawX:undefined,_drawY:undefined,action:null,actionTime:0,customJersey:source.customJersey};
  drawPlayer(p,menuPlayer*2,c);
  const colors=document.getElementById("kitColors");colors.innerHTML="";
  kitOptions.forEach(color=>{
-  const b=document.createElement("button");b.className="colorSwatch"+((p.customJersey||"#176bd0")===color?" active":"");b.style.background=color;b.setAttribute("aria-label","Color de uniforme "+color);
-  b.addEventListener("click",()=>{p.customJersey=color;renderPlayerCard();});
+  const b=document.createElement("button");b.className="colorSwatch"+((source.customJersey||"#176bd0")===color?" active":"");b.style.background=color;b.setAttribute("aria-label","Color de uniforme "+color);
+  b.addEventListener("click",()=>{source.customJersey=color;renderPlayerCard();});
   colors.appendChild(b);
  });
 }
 function showGame(){
- document.getElementById("mainMenu").style.display="none";document.getElementById("game").style.display="flex";
- gameStarted=true;
- resize();createPlayers();resetBall();
+ const menu=document.getElementById("mainMenu"),game=document.getElementById("game");
+ menu.style.display="none";game.style.display="flex";
+ gameStarted=false;
+ requestAnimationFrame(()=>{
+  resize();
+  createPlayers();
+  resetBall();
+  lastFrame=0;
+  gameStarted=true;
+  draw(performance.now());
+ });
 }
 document.getElementById("homePlay").addEventListener("click",showGame);
 document.getElementById("teamPlay").addEventListener("click",showGame);
