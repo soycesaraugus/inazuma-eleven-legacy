@@ -45,11 +45,35 @@ button:active{background:#e9a52e}
 .actions{right:9px;bottom:12px;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:5px}
 .actions button{width:52px;height:52px;min-width:52px;padding:2px;font-size:8px}
 }
+
+#mainMenu{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;overflow:auto;background:radial-gradient(circle at 50% 0%,#235b9d 0,#102943 48%,#071522 100%);padding:18px;color:#fff}
+.menuTop{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1000px;width:100%;margin:0 auto 14px}
+.menuTitle{font-size:clamp(22px,5vw,36px);font-weight:900;letter-spacing:2px}
+.menuSubtitle{font-size:11px;color:#b8d8f4;letter-spacing:2px}
+.menuLayout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(230px,.9fr);gap:14px;width:100%;max-width:1000px;margin:auto}
+.menuPanel{background:rgba(8,23,39,.78);border:1px solid #527ba5;border-radius:18px;padding:14px;box-shadow:0 12px 35px #0005}
+.menuPanel h2{font-size:14px;margin:0 0 12px;color:#f6c94c;letter-spacing:1px}
+#roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rosterItem{display:flex;align-items:center;gap:9px;text-align:left;background:#183b60;border:1px solid #466f99;border-radius:12px;padding:8px;min-width:0}
+.rosterItem.active{outline:2px solid #ffd34f;background:#24558a}
+.rosterNum{width:32px;height:32px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;background:#f0c443;color:#14263a;font-weight:900}
+.rosterName{font-size:12px;font-weight:800}.rosterRole{font-size:10px;color:#b7d4ef;margin-top:3px}
+#playerPreview{width:100%;height:210px;display:block;background:radial-gradient(ellipse at 50% 80%,#2b6090,#10263d 70%);border-radius:12px}
+#playerName{font-size:23px;font-weight:900;margin-top:8px}
+#playerInfo{font-size:12px;color:#c2d9ef;margin:4px 0 14px}
+.colorRow{display:flex;gap:9px;flex-wrap:wrap;margin:8px 0 14px}
+.colorSwatch{width:34px;height:34px;min-width:34px;padding:0;border:3px solid #ffffff88;border-radius:50%}
+.colorSwatch.active{outline:3px solid #ffd34f;outline-offset:2px}
+.menuActions{display:flex;gap:8px;flex-wrap:wrap}
+.menuActions button{flex:1}
+#playButton{background:linear-gradient(135deg,#ffd65a,#e58b20);color:#17263a;font-size:16px;padding:15px}
+#backMenu{position:absolute;z-index:9;top:5px;left:6px;padding:6px 9px;min-width:0;font-size:10px;background:#142b43aa}
+@media(max-width:650px){#mainMenu{padding:12px}.menuLayout{grid-template-columns:1fr}.menuPanel{padding:11px}#playerPreview{height:155px}#roster{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
-<div id="game">
-<header>
+<div id="mainMenu">\n <div class="menuTop"><div><div class="menuTitle">INAZUMA LEGACY</div><div class="menuSubtitle">TU EQUIPO · TU HISTORIA</div></div><div style="font-weight:900;color:#ffd34f">7 VS 7</div></div>\n <div class="menuLayout">\n  <section class="menuPanel"><h2>MI EQUIPO · RAIMON</h2><div id="roster"></div></section>\n  <section class="menuPanel"><h2>FICHA DEL JUGADOR</h2><canvas id="playerPreview"></canvas><div id="playerName">APOLO</div><div id="playerInfo">Dorsal 10 · Mediocampista ofensivo · Protagonista</div><h2>PERSONALIZAR UNIFORME</h2><div class="colorRow" id="kitColors"></div><div class="menuActions"><button id="resetKit">RESTABLECER</button><button id="playButton">JUGAR PARTIDO</button></div></section>\n </div>\n</div>\n<div id="game" style="display:none">
+<header><button id="backMenu">MENÚ</button>
 <span>RAIMON <b id="score">0 - 0</b> RIVAL</span>
 <span id="clock">00:00</span>
 <span>7 VS 7</span>
@@ -481,7 +505,7 @@ function update(step){
 let animationClock=0;
 function drawPlayer(p,i){
  const blue=p.team===0,scale=p.n===1?1.05:1;
- const jersey=blue?"#176bd0":"#c62e39",trim=blue?"#eaf4ff":"#171923";
+ const jersey=p.customJersey||(blue?"#176bd0":"#c62e39"),trim=blue?"#eaf4ff":"#171923";
  const hair=blue?["#6b3b20","#e9e5ee","#c82d43","#1e363b","#e8c44f","#52345f","#267b86"][p.n-1]:["#e8c44f","#52345f","#267b86","#9b3441","#d9d9e5","#1e363b","#6b3b20"][p.n-1];
  const dx=p._drawX===undefined?0:p.x-p._drawX,dy=p._drawY===undefined?0:p.y-p._drawY;
  p._drawX=p.x;p._drawY=p.y;
@@ -719,10 +743,59 @@ setInterval(()=>{
   String(seconds%60).padStart(2,"0");
 },1000);
 
+
+const rosterNames=[
+ {name:"GUARDAMETA",role:"Portero",number:1},
+ {name:"MATEO",role:"Defensa",number:2},
+ {name:"BRUNO",role:"Defensa",number:3},
+ {name:"LEO",role:"Mediocampista",number:4},
+ {name:"DANTE",role:"Mediocampista",number:5},
+ {name:"NICO",role:"Delantero",number:6},
+ {name:"APOLO",role:"Mediocampista ofensivo · Protagonista",number:10}
+];
+let menuPlayer=6;
+const kitOptions=["#176bd0","#b52d3b","#18865b","#713ab5","#202a3b","#e5e9ef"];
+function renderRoster(){
+ const root=document.getElementById("roster");root.innerHTML="";
+ rosterNames.forEach((item,index)=>{
+  const b=document.createElement("button");b.className="rosterItem"+(index===menuPlayer?" active":"");
+  b.innerHTML='<span class="rosterNum">'+item.number+'</span><span><span class="rosterName">'+item.name+'</span><br><span class="rosterRole">'+item.role+'</span></span>';
+  b.addEventListener("click",()=>{menuPlayer=index;renderRoster();renderPlayerCard();});
+  root.appendChild(b);
+ });
+}
+function renderPlayerCard(){
+ const p=players[menuPlayer*2];if(!p)return;
+ document.getElementById("playerName").textContent=rosterNames[menuPlayer].name;
+ document.getElementById("playerInfo").textContent="Dorsal "+rosterNames[menuPlayer].number+" · "+rosterNames[menuPlayer].role;
+ const canvas=document.getElementById("playerPreview"),r=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);
+ canvas.width=Math.max(1,r.width*ratio);canvas.height=Math.max(1,r.height*ratio);
+ const c=canvas.getContext("2d");c.setTransform(ratio,0,0,ratio,0,0);
+ c.clearRect(0,0,r.width,r.height);
+ const oldX=p.x,oldY=p.y,oldDX=p._drawX,oldDY=p._drawY;
+ p.x=r.width/2;p.y=r.height*.72;p.fx=0;p.fy=-1;
+ drawPlayer(p,menuPlayer*2,c);
+ p.x=oldX;p.y=oldY;p._drawX=oldDX;p._drawY=oldDY;
+ const colors=document.getElementById("kitColors");colors.innerHTML="";
+ kitOptions.forEach(color=>{
+  const b=document.createElement("button");b.className="colorSwatch"+((p.customJersey||"#176bd0")===color?" active":"");b.style.background=color;b.setAttribute("aria-label","Color de uniforme "+color);
+  b.addEventListener("click",()=>{p.customJersey=color;renderPlayerCard();});
+  colors.appendChild(b);
+ });
+}
+document.getElementById("playButton").addEventListener("click",()=>{
+ document.getElementById("mainMenu").style.display="none";document.getElementById("game").style.display="flex";
+ resize();renderPlayerCard();
+});
+document.getElementById("resetKit").addEventListener("click",()=>{players[menuPlayer*2].customJersey=null;renderPlayerCard();});
+document.getElementById("backMenu").addEventListener("click",()=>{
+ document.getElementById("game").style.display="none";document.getElementById("mainMenu").style.display="flex";renderRoster();renderPlayerCard();
+});
 resize();
 createPlayers();
 resetBall();
 draw();
+renderRoster();renderPlayerCard();
 
 window.addEventListener("resize",()=>{
  resize();
