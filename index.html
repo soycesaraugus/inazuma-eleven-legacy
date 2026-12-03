@@ -682,7 +682,7 @@ function draw(timestamp){
   pixelRatio*(viewW*.5-cameraX*cameraZoom),
   pixelRatio*(viewH*.5-cameraY*cameraZoom));
  drawField();
- players.forEach(drawPlayer);
+ players.forEach(p=>drawPlayer(p));
  ctx.fillStyle="white";
  ctx.beginPath();ctx.arc(ball.x,ball.y,7,0,Math.PI*2);ctx.fill();
  ctx.strokeStyle="#222";ctx.stroke();
@@ -864,7 +864,8 @@ function renderRoster(){
  rosterNames.forEach((item,index)=>{
   const b=document.createElement("button");b.className="rosterItem"+(index===menuPlayer?" active":"");
   b.innerHTML='<span class="rosterNum">'+item.number+'</span><span><span class="rosterName">'+item.name+'</span><br><span class="rosterRole">'+item.role+'</span></span>';
-  b.addEventListener("click",()=>{menuPlayer=index;renderRoster();renderPlayerCard();});
+  const choose=event=>{event.preventDefault();event.stopPropagation();menuPlayer=index;renderRoster();renderPlayerCard();};
+  b.addEventListener("pointerup",choose);
   root.appendChild(b);
  });
 }
