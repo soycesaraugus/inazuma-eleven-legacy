@@ -68,11 +68,61 @@ button:active{background:#e9a52e}
 .menuActions button{flex:1}
 #playButton{background:linear-gradient(135deg,#ffd65a,#e58b20);color:#17263a;font-size:16px;padding:15px}
 #backMenu{position:absolute;z-index:9;top:5px;left:6px;padding:6px 9px;min-width:0;font-size:10px;background:#142b43aa}
+/* Menú principal horizontal y pantallas de navegación */
+#mainMenu{padding:0;overflow:hidden}
+.menuScreen{width:100%;height:100%;min-height:0;box-sizing:border-box}
+#homeScreen{display:flex;flex-direction:row;align-items:center;justify-content:space-evenly;gap:3vw;padding:4vw 7vw;background:radial-gradient(ellipse at 25% 50%,#245b91,#102943 55%,#071522)}
+.homeBrand{max-width:42vw}.homeTag{margin-top:18px;color:#ffd34f;font-size:clamp(10px,1.5vw,17px);letter-spacing:3px;font-weight:800}
+.homeOptions{display:flex;gap:16px;align-items:stretch}
+.homeOption{width:clamp(155px,22vw,280px);height:clamp(150px,30vh,240px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border:2px solid #527ba5;border-radius:20px;background:#102b46;color:white}
+.homeOption>span{font-size:clamp(30px,5vw,54px)}.homeOption b{font-size:clamp(14px,2vw,22px)}.homeOption small{font-size:clamp(9px,1.2vw,13px);color:#b8d8f4}
+.homeOption.primary{background:linear-gradient(140deg,#ffd65a,#e58b20);color:#17263a;border-color:#ffe18a}.homeOption.primary small{color:#34465a}
+.homeFooter{position:absolute;bottom:15px;left:0;right:0;text-align:center;color:#8fb4d8;font-size:11px;letter-spacing:3px}
+#teamScreen{padding:10px 3vw;display:flex;flex-direction:column;gap:10px}
+#teamScreen .menuTop{max-width:none;margin:0 auto;flex-shrink:0}
+#teamScreen .menuTitle{font-size:clamp(19px,3vw,30px)}
+#teamScreen .menuLayout{max-width:none;flex:1;min-height:0;grid-template-columns:1.1fr .9fr;gap:12px;margin:0 auto;width:100%}
+#teamScreen .menuPanel{min-height:0;overflow:auto;padding:10px}
+#teamScreen #roster{grid-template-columns:repeat(2,minmax(0,1fr))}
+#teamScreen #playerPreview{height:clamp(90px,19vh,165px)}
+#teamScreen .playerPanel{display:flex;flex-direction:column;align-items:stretch}
+#teamScreen .colorRow{margin:5px 0;gap:7px}
+#teamScreen .colorSwatch{width:28px;height:28px;min-width:28px}
+.navButton,.playSmall,.resetButton{padding:9px 13px;border-radius:10px;font-weight:800}
+.playSmall{background:#ffd34f;color:#17263a}
+@media(orientation:portrait){
+ #homeScreen{flex-direction:column;justify-content:center;padding:22px;gap:25px;text-align:center}
+ .homeBrand{max-width:100%}.homeOptions{width:100%;justify-content:center;gap:10px}
+ .homeOption{width:46%;height:170px}
+ #teamScreen{overflow:auto;padding:10px}
+ #teamScreen .menuTop{gap:6px}
+ #teamScreen .menuTop>div{text-align:center}
+ #teamScreen .menuLayout{grid-template-columns:1fr;overflow:auto}
+ #teamScreen .menuPanel{overflow:visible}
+ #teamScreen #playerPreview{height:100px}
+}
 @media(max-width:650px){#mainMenu{padding:10px 10px 88px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.menuTop{margin:0 auto 9px}.menuLayout{grid-template-columns:1fr;gap:9px;margin:0 auto}.menuPanel{padding:9px;border-radius:14px}.menuPanel h2{margin-bottom:8px}#playerPreview{height:105px}#playerName{font-size:19px;margin-top:4px}#playerInfo{margin:3px 0 8px}.colorRow{gap:7px;margin:6px 0 9px}.colorSwatch{width:30px;height:30px;min-width:30px}#roster{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.rosterItem{padding:6px;gap:6px}.rosterNum{width:27px;height:27px}.menuActions{position:sticky;bottom:0;z-index:40;padding:9px 0 calc(9px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,#0a1b2b 28%)}#playButton{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:50;width:calc(100% - 20px);min-height:54px;box-shadow:0 4px 18px #0009}}
 </style>
 </head>
 <body>
-<div id="mainMenu">\n <div class="menuTop"><div><div class="menuTitle">INAZUMA LEGACY</div><div class="menuSubtitle">TU EQUIPO · TU HISTORIA</div></div><div style="font-weight:900;color:#ffd34f">7 VS 7</div></div>\n <div class="menuLayout">\n  <section class="menuPanel"><h2>MI EQUIPO · RAIMON</h2><div id="roster"></div></section>\n  <section class="menuPanel"><h2>FICHA DEL JUGADOR</h2><canvas id="playerPreview"></canvas><div id="playerName">APOLO</div><div id="playerInfo">Dorsal 10 · Mediocampista ofensivo · Protagonista</div><h2>PERSONALIZAR UNIFORME</h2><div class="colorRow" id="kitColors"></div><div class="menuActions"><button id="resetKit">RESTABLECER</button><button id="playButton">JUGAR PARTIDO</button></div></section>\n </div>\n</div>\n<div id="game" style="display:none">
+<div id="mainMenu">
+ <section id="homeScreen" class="menuScreen">
+  <div class="homeBrand"><div class="menuTitle">INAZUMA LEGACY</div><div class="menuSubtitle">TU EQUIPO · TU HISTORIA</div><div class="homeTag">FÚTBOL · AMISTAD · SUPERACIÓN</div></div>
+  <div class="homeOptions">
+   <button id="homePlay" class="homeOption primary"><span>⚽</span><b>JUGAR PARTIDO</b><small>Entra directamente al campo</small></button>
+   <button id="homeTeam" class="homeOption"><span>👥</span><b>MI EQUIPO</b><small>Jugadores y uniformes</small></button>
+  </div>
+  <div class="homeFooter">7 VS 7 · RAIMON</div>
+ </section>
+ <section id="teamScreen" class="menuScreen" style="display:none">
+  <div class="menuTop"><button id="homeBack" class="navButton">← INICIO</button><div><div class="menuTitle">MI EQUIPO</div><div class="menuSubtitle">RAIMON · SELECCIONA Y PERSONALIZA</div></div><button id="teamPlay" class="playSmall">JUGAR PARTIDO →</button></div>
+  <div class="menuLayout">
+   <section class="menuPanel"><h2>PLANTILLA</h2><div id="roster"></div></section>
+   <section class="menuPanel playerPanel"><h2>FICHA DEL JUGADOR</h2><canvas id="playerPreview"></canvas><div id="playerName">APOLO</div><div id="playerInfo">Dorsal 10 · Mediocampista ofensivo · Protagonista</div><h2>PERSONALIZAR UNIFORME</h2><div class="colorRow" id="kitColors"></div><button id="resetKit" class="resetButton">RESTABLECER UNIFORME</button></section>
+  </div>
+ </section>
+</div>
+<div id="game" style="display:none">
 <header><button id="backMenu">MENÚ</button>
 <span>RAIMON <b id="score">0 - 0</b> RIVAL</span>
 <span id="clock">00:00</span>
@@ -822,6 +872,19 @@ function renderPlayerCard(){
   colors.appendChild(b);
  });
 }
+function showGame(){
+ document.getElementById("mainMenu").style.display="none";document.getElementById("game").style.display="flex";
+ resize();renderPlayerCard();
+}
+document.getElementById("homePlay").addEventListener("click",showGame);
+document.getElementById("teamPlay").addEventListener("click",showGame);
+document.getElementById("homeTeam").addEventListener("click",()=>{
+ document.getElementById("homeScreen").style.display="none";document.getElementById("teamScreen").style.display="flex";
+ renderRoster();renderPlayerCard();
+});
+document.getElementById("homeBack").addEventListener("click",()=>{
+ document.getElementById("teamScreen").style.display="none";document.getElementById("homeScreen").style.display="flex";
+});
 document.getElementById("playButton").addEventListener("click",()=>{
  document.getElementById("mainMenu").style.display="none";document.getElementById("game").style.display="flex";
  resize();renderPlayerCard();
