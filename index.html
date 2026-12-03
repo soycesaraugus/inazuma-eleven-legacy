@@ -128,7 +128,8 @@ button:active{background:#e9a52e}
   <div class="homeFooter">7 VS 7 · RAIMON</div>
  </section>
  <section id="teamScreen" class="menuScreen" style="display:none">
-  <div class="menuTop"><button id="homeBack" class="navButton">← INICIO</button><div><div class="menuTitle">MI EQUIPO</div><div class="menuSubtitle">RAIMON · SELECCIONA Y PERSONALIZA</div></div><button id="teamPlay" class="playSmall">JUGAR PARTIDO →</button></div>
+  <div class="menuTop"><button id="homeBack" class="navButton">← INICIO</button><div><div class="menuTitle">MI EQUIPO</div><div class="menuSubtitle">RAIMON · SELECCIONA Y PERSONALIZA</div></div><button id="teamPlay" class="playSmall">JUGAR PARTIDO →</button>
+  <button id="testPlayerButton" class="playSmall">PROBAR JUGADOR</button></div>
   <div class="menuLayout">
    <section class="menuPanel"><h2>PLANTILLA</h2><div id="roster"></div></section>
    <section class="menuPanel playerPanel"><h2>FICHA DEL JUGADOR</h2><canvas id="playerPreview"></canvas><div id="playerName">APOLO</div><div id="playerInfo">Dorsal 10 · Mediocampista ofensivo · Protagonista</div><h2>PERSONALIZAR UNIFORME</h2><div class="colorRow" id="kitColors"></div><button id="resetKit" class="resetButton">RESTABLECER UNIFORME</button></section>
@@ -160,7 +161,7 @@ button:active{background:#e9a52e}
 const canvas=document.getElementById("field");
 const ctx=canvas.getContext("2d");
 
-let W=0,H=0,viewW=0,viewH=0,pixelRatio=1,seconds=0,stamina=100;
+let W=0,H=0,viewW=0,viewH=0,pixelRatio=1,seconds=0,stamina=100,testMode=false;
 let cameraZoom=1.28,gameStarted=false;
 let cameraX=0,cameraY=0;
 let players=[],selected=3,joy={x:0,y:0};
@@ -555,7 +556,7 @@ function update(step){
   else stamina=Math.min(100,stamina+.07*step);
   if(ball.owner===selected*2){const m=Math.hypot(joy.x,joy.y);const dx=m>.15?joy.x/m:(controlled.fx||1);const dy=m>.15?joy.y/m:(controlled.fy||0);const tx=controlled.x+dx*23,ty=controlled.y+dy*23;ball.vx+=(tx-ball.x)*.16;ball.vy+=(ty-ball.y)*.16;ball.x+=ball.vx*step;ball.y+=ball.vy*step;ball.vx*=.72;ball.vy*=.72;}
  }
- if(!restart||restart.type!=="kickoff"){updateAI(step);resolvePlayerCollisions();}
+ if(!testMode&&(!restart||restart.type!=="kickoff")){updateAI(step);resolvePlayerCollisions();}
  if(restart){ball.x=restart.x;ball.y=restart.y;ball.vx=0;ball.vy=0;const ex=players[restart.executor];if(ex){ex.x=restart.x-(restart.team===0?20:-20);ex.y=restart.y;}}
  else if(ball.owner>=0){
   const carrier=players[ball.owner];
@@ -584,14 +585,14 @@ function update(step){
   }
   if(pickupLock<=0){
    let interceptor=-1,closest=17;
-   players.forEach((q,i)=>{const d=distance(q,ball);if(d<closest){closest=d;interceptor=i;}});
+   players.forEach((q,i)=>{if(testMode&&i!==selected*2&&i!==1)return;const d=distance(q,ball);if(d<closest){closest=d;interceptor=i;}});
    if(interceptor>=0&&Math.hypot(ball.vx,ball.vy)<5){
     receiveBall(interceptor,lastTouchTeam);
    }
   }
   if(ball.owner<0&&passTarget<0&&pickupLock<=0&&Math.hypot(ball.vx,ball.vy)<.8){
    let nearest=-1,best=12;
-   players.forEach((q,i)=>{if(i===lastKicker&&pickupLock>0)return;const d=distance(q,ball);if(d<best){best=d;nearest=i;}});
+   players.forEach((q,i)=>{if(testMode&&i!==selected*2&&i!==1)return;if(i===lastKicker&&pickupLock>0)return;const d=distance(q,ball);if(d<best){best=d;nearest=i;}});
    if(nearest>=0){receiveBall(nearest,lastTouchTeam);}
   }
  }
@@ -768,7 +769,8 @@ function draw(timestamp){
   pixelRatio*(viewW*.5-cameraX*cameraZoom),
   pixelRatio*(viewH*.5-cameraY*cameraZoom));
  drawField();
- players.forEach(p=>drawPlayer(p));
+ if(testMode){drawPlayer(players[selected*2],selected*2);drawPlayer(players[1],1);}
+ else players.forEach(p=>drawPlayer(p));
  ctx.fillStyle="white";
  ctx.beginPath();ctx.arc(ball.x,ball.y,7,0,Math.PI*2);ctx.fill();
  ctx.strokeStyle="#222";ctx.stroke();
@@ -975,14 +977,28 @@ function renderPlayerCard(){
   colors.appendChild(b);
  });
 }
-function showGame(){
+function showGame(test=false){
+ testMode=test;
  const menu=document.getElementById("mainMenu"),game=document.getElementById("game");
  menu.style.display="none";game.style.display="flex";
  gameStarted=false;
  requestAnimationFrame(()=>{
   resize();
   createPlayers();
-  resetBall();
+  if(testMode){
+   selected=Math.max(1,Math.min(6,menuPlayer));
+   const active=players[selected*2],keeper=players[1];
+   players.forEach((p,i)=>{if(i!==selected*2&&i!==1){p.x=-1000;p.y=-1000;}});
+   active.x=W*.34;active.y=H*.5;active.fx=1;active.fy=0;
+   keeper.x=W*.91;keeper.y=H*.5;keeper.fx=-1;keeper.fy=0;
+   ball.x=active.x+20;ball.y=active.y;ball.vx=0;ball.vy=0;ball.owner=selected*2;
+   restart=null;keeperHands=-1;keeperTime=0;passTarget=-1;passFrames=0;pickupLock=0;
+   stamina=100;goals=[0,0];cameraX=active.x;cameraY=active.y;
+   document.querySelector("#game header span:last-child").textContent="PRUEBA";
+  }else{
+   resetBall();
+   document.querySelector("#game header span:last-child").textContent="7 VS 7";
+  }
   lastFrame=0;
   gameStarted=true;
   draw(performance.now());
@@ -997,10 +1013,11 @@ document.getElementById("homeTeam").addEventListener("click",()=>{
 document.getElementById("homeBack").addEventListener("click",()=>{
  document.getElementById("teamScreen").style.display="none";document.getElementById("homeScreen").style.display="flex";
 });
-document.getElementById("playButton").addEventListener("click",showGame);
+document.getElementById("playButton").addEventListener("click",()=>showGame(false));
+document.getElementById("testPlayerButton").addEventListener("click",()=>showGame(true));
 document.getElementById("resetKit").addEventListener("click",()=>{players[menuPlayer*2].customJersey=null;renderPlayerCard();});
 document.getElementById("backMenu").addEventListener("click",()=>{
- document.getElementById("game").style.display="none";document.getElementById("mainMenu").style.display="flex";renderRoster();renderPlayerCard();
+ testMode=false;document.getElementById("game").style.display="none";document.getElementById("mainMenu").style.display="flex";renderRoster();renderPlayerCard();
 });
 resize();
 createPlayers();
