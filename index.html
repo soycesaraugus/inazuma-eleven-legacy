@@ -162,7 +162,7 @@ const canvas=document.getElementById("field");
 const ctx=canvas.getContext("2d");
 
 let W=0,H=0,viewW=0,viewH=0,pixelRatio=1,seconds=0,stamina=100,testMode=false;
-let cameraZoom=1.28,gameStarted=false;
+let cameraZoomX=1,cameraZoomY=1,gameStarted=false;
 let cameraX=0,cameraY=0;
 let players=[],selected=3,joy={x:0,y:0};
 let goals=[0,0],lastGoal=0,aiPassCooldown=0,lastObservedOwner=-1,aiTackleCooldown=0,aiShotCooldown=0,dribbleCooldown=0;
@@ -207,10 +207,17 @@ function resize(){
  viewW=r.width;viewH=r.height;
  canvas.width=viewW*pixelRatio;
  canvas.height=viewH*pixelRatio;
- // La cancha lógica es apaisada, pero se dibuja girada 90° para verla de sur a norte en móvil.
+ // Campo vertical: el ancho del terreno ocupa la pantalla y el zoom longitudinal
+ // permite ver solo la zona de juego en móvil.
  H=viewH;
  W=H*1.65;
- cameraZoom=Math.min(viewH/W,viewW/H)*.98;
+ if(viewW>viewH*1.15){
+  const fit=Math.min(viewW/H,viewH/W)*.96;
+  cameraZoomX=fit;cameraZoomY=fit;
+ }else{
+  cameraZoomX=(viewW/H)*.98;
+  cameraZoomY=1.0;
+ }
  cameraX=W*.5;cameraY=H*.5;
  ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
 }
@@ -550,13 +557,13 @@ function update(step){
   const running=magnitude>.82&&stamina>0;
   const speed=running?1.35:0.9;
   // El joystick se interpreta en coordenadas de pantalla y se convierte al campo girado.
-  const moveX=joy.y,moveY=-joy.x;
+  const moveX=-joy.y,moveY=-joy.x;
   controlled.x=clamp(controlled.x+moveX*speed*step,20,W-20);
   controlled.y=clamp(controlled.y+moveY*speed*step,20,H-20);
   if(magnitude>.12){controlled.fx=moveX/magnitude;controlled.fy=moveY/magnitude;}
   if(running)stamina=Math.max(0,stamina-.045*step);
   else stamina=Math.min(100,stamina+.07*step);
-  if(ball.owner===selected*2){const m=Math.hypot(joy.x,joy.y);const dx=m>.15?joy.x/m:(controlled.fx||1);const dy=m>.15?joy.y/m:(controlled.fy||0);const tx=controlled.x+dx*23,ty=controlled.y+dy*23;ball.vx+=(tx-ball.x)*.16;ball.vy+=(ty-ball.y)*.16;ball.x+=ball.vx*step;ball.y+=ball.vy*step;ball.vx*=.72;ball.vy*=.72;}
+  if(ball.owner===selected*2){const m=Math.hypot(joy.x,joy.y);const dx=m>.15?moveX/m:(controlled.fx||1);const dy=m>.15?moveY/m:(controlled.fy||0);const tx=controlled.x+dx*23,ty=controlled.y+dy*23;ball.vx+=(tx-ball.x)*.16;ball.vy+=(ty-ball.y)*.16;ball.x+=ball.vx*step;ball.y+=ball.vy*step;ball.vx*=.72;ball.vy*=.72;}
  }
  if(!testMode&&(!restart||restart.type!=="kickoff")){updateAI(step);resolvePlayerCollisions();}
  if(restart){ball.x=restart.x;ball.y=restart.y;ball.vx=0;ball.vy=0;const ex=players[restart.executor];if(ex){ex.x=restart.x-(restart.team===0?20:-20);ex.y=restart.y;}}
@@ -620,13 +627,14 @@ function drawApoloSprite(p,c){
  if(action==="shoot"||action==="pass"){row=3;frame=Math.min(3,Math.floor(t*4));}
  else if(action==="dribble"||hasBall){row=2;frame=Math.floor(p._animPhase*1.35)%4;}
  else if(moving){row=1;frame=Math.floor(p._animPhase*1.15)%4;}
- else {row=0;frame=Math.floor(animationClock*2)%4;}
+ else{row=0;frame=Math.floor(animationClock*2)%4;}
  const bob=moving?Math.abs(Math.sin(p._animPhase))*1.2:Math.sin(animationClock*1.8)*.35;
- const dir=Math.atan2(p.fy||0,p.fx||1);
- c.save();c.translate(p.x,p.y-bob);c.rotate(dir+Math.PI/2);
- c.fillStyle="rgba(0,0,0,.22)";c.beginPath();c.ellipse(0,17,12,4,0,0,Math.PI*2);c.fill();
- c.imageSmoothingEnabled=false;
- c.drawImage(apoloSpriteSheet,frame*64,row*64,64,64,-23,-30,46,60);
+ // La hoja tiene 4x4 cuadros exactos de 64x64.
+ const facing=Math.atan2(-(p.fx||1),-(p.fy||0))-Math.PI/2;
+ c.save();c.translate(p.x,p.y-bob);c.rotate(facing);
+ c.fillStyle="rgba(0,0,0,.22)";c.beginPath();c.ellipse(0,22,13,4,0,0,Math.PI*2);c.fill();
+ c.imageSmoothingEnabled=true;
+ c.drawImage(apoloSpriteSheet,frame*64,row*64,64,64,-32,-38,64,76);
  c.restore();
  p._drawX=p.x;p._drawY=p.y;
 }
@@ -784,16 +792,16 @@ function draw(timestamp){
  update(step);
  const focus=ball.owner>=0?players[ball.owner]:ball;
  if(focus){
-  const maxX=viewH/(2*cameraZoom),maxY=viewW/(2*cameraZoom);
+  const maxX=viewH/(2*cameraZoomY),maxY=viewW/(2*cameraZoomX);
   const targetX=clamp(focus.x,maxX,W-maxX);
   const targetY=clamp(focus.y,maxY,H-maxY);
-  cameraX+=(targetX-cameraX)*.075;
-  cameraY+=(targetY-cameraY)*.075;
+  cameraX+=(targetX-cameraX)*.13;
+  cameraY+=(targetY-cameraY)*.13;
  }
- // Rotación de la cancha: el eje largo queda vertical y las porterías al norte/sur.
- ctx.setTransform(0,pixelRatio*cameraZoom,-pixelRatio*cameraZoom,0,
-  pixelRatio*(viewW*.5+cameraY*cameraZoom),
-  pixelRatio*(viewH*.5-cameraX*cameraZoom));
+ // Eje largo vertical. El azul comienza abajo y ataca hacia la portería superior.
+ ctx.setTransform(0,-pixelRatio*cameraZoomY,-pixelRatio*cameraZoomX,0,
+  pixelRatio*(viewW*.5+cameraY*cameraZoomX),
+  pixelRatio*(viewH*.5+cameraX*cameraZoomY));
  drawField();
  if(testMode){drawPlayer(players[selected*2],selected*2);drawPlayer(players[1],1);}
  else players.forEach(p=>drawPlayer(p));
