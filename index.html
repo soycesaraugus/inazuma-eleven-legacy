@@ -164,7 +164,7 @@ const ctx=canvas.getContext("2d");
 let W=0,H=0,viewW=0,viewH=0,pixelRatio=1,seconds=0,stamina=100,testMode=false;
 let cameraZoomX=1,cameraZoomY=1,gameStarted=false;
 let cameraX=0,cameraY=0;
-let players=[],selected=3,joy={x:0,y:0};
+let players=[],selected=6,joy={x:0,y:0};
 let goals=[0,0],lastGoal=0,aiPassCooldown=0,lastObservedOwner=-1,aiTackleCooldown=0,aiShotCooldown=0,dribbleCooldown=0;
 
 let ball={x:0,y:0,vx:0,vy:0,owner:-1};
@@ -215,8 +215,8 @@ function resize(){
   const fit=Math.min(viewW/H,viewH/W)*.96;
   cameraZoomX=fit;cameraZoomY=fit;
  }else{
-  cameraZoomX=(viewW/H)*.98;
-  cameraZoomY=1.0;
+  cameraZoomX=(viewW/H)*1.02;
+  cameraZoomY=1.16;
  }
  cameraX=W*.5;cameraY=H*.5;
  ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
@@ -629,12 +629,12 @@ function drawApoloSprite(p,c){
  else if(moving){row=1;frame=Math.floor(p._animPhase*1.15)%4;}
  else{row=0;frame=Math.floor(animationClock*2)%4;}
  const bob=moving?Math.abs(Math.sin(p._animPhase))*1.2:Math.sin(animationClock*1.8)*.35;
- // La hoja tiene 4x4 cuadros exactos de 64x64.
+ // Hoja actual: 96x96, cuatro filas y cuatro columnas de 24x24.
  const facing=Math.atan2(-(p.fx||1),-(p.fy||0))-Math.PI/2;
  c.save();c.translate(p.x,p.y-bob);c.rotate(facing);
- c.fillStyle="rgba(0,0,0,.22)";c.beginPath();c.ellipse(0,22,13,4,0,0,Math.PI*2);c.fill();
+ c.fillStyle="rgba(0,0,0,.22)";c.beginPath();c.ellipse(0,35,17,5,0,0,Math.PI*2);c.fill();
  c.imageSmoothingEnabled=true;
- c.drawImage(apoloSpriteSheet,frame*64,row*64,64,64,-32,-38,64,76);
+ c.drawImage(apoloSpriteSheet,frame*24,row*24,24,24,-43,-52,86,104);
  c.restore();
  p._drawX=p.x;p._drawY=p.y;
 }
@@ -795,8 +795,8 @@ function draw(timestamp){
   const maxX=viewH/(2*cameraZoomY),maxY=viewW/(2*cameraZoomX);
   const targetX=clamp(focus.x,maxX,W-maxX);
   const targetY=clamp(focus.y,maxY,H-maxY);
-  cameraX+=(targetX-cameraX)*.13;
-  cameraY+=(targetY-cameraY)*.13;
+  cameraX+=(targetX-cameraX)*.055;
+  cameraY+=(targetY-cameraY)*.055;
  }
  // Eje largo vertical. El azul comienza abajo y ataca hacia la portería superior.
  ctx.setTransform(0,-pixelRatio*cameraZoomY,-pixelRatio*cameraZoomX,0,
