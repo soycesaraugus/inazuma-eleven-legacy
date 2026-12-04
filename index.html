@@ -615,8 +615,7 @@ function update(step){
  const meter=document.getElementById("chargeDisplay");if(charge.type){const pct=Math.min(100,Math.round((performance.now()-charge.start)/1100*100));meter.style.display="block";document.getElementById("chargeLabel").textContent=(charge.type==="pass"?"CARGANDO PASE ":"CARGANDO TIRO ")+pct+"%";document.getElementById("chargeFill").style.width=pct+"%";}else if(restart||keeperHands>=0){const time=restart?restart.time:keeperTime;meter.style.display="block";document.getElementById("chargeLabel").textContent=(restart?(restart.type==="throwIn"?"BANDA":restart.type==="corner"?"CÓRNER":"SAQUE DE PUERTA"):"PORTERO") +" · "+Math.max(0,Math.ceil(time))+"s";document.getElementById("chargeFill").style.width=Math.max(0,time/8*100)+"%";}else{meter.style.display="none";}
 }
 let animationClock=0;
-const apoloSpriteSheet=new Image();
-apoloSpriteSheet.src="assets/apolo_sprites.png";
+const apoloSpriteSheet=new Image(); // Sprite externo desactivado hasta integrar una hoja con celdas válidas.
 function drawApoloSprite(p,c){
  const idx=players.indexOf(p),hasBall=idx>=0&&ball.owner===idx;
  const action=p.actionTime>0?p.action:null;
@@ -653,7 +652,7 @@ function drawApolo(p,targetCtx=ctx){
  const lean=action==="shoot"?-.34*pulse:action==="pass"?-.22*pulse:action==="tackle"?.42*pulse:action==="dribble"?Math.sin(t*Math.PI*4)*.18:moving?(hasBall?.13:.07):0;
  const stride=action==="shoot"?pulse:action==="pass"?pulse*.55:action==="tackle"?pulse*.8:moving?run:Math.sin(animationClock*1.6)*.025;
  const bob=action==="shoot"?Math.sin(t*Math.PI)*3:action==="celebrate"?Math.abs(Math.sin(animationClock*9))*3:moving?(hasBall?1.25:2.0)*Math.abs(run):Math.sin(animationClock*1.6)*.25;
- c.save();c.translate(p.x,p.y-bob);c.rotate(dir+Math.PI/2);c.scale(1.28,1.28);
+ c.save();c.translate(p.x,p.y-bob);c.rotate(dir+Math.PI/2);c.scale(1.9,1.9);
  // Sombra y carrera con zancada visible
  c.fillStyle="rgba(0,0,0,.25)";c.beginPath();c.ellipse(0,11+bob,10,4,0,0,Math.PI*2);c.fill();
  const kick=action==="shoot"?pulse:action==="pass"?pulse*.55:action==="tackle"?pulse*.8:action==="dribble"?Math.sin(t*Math.PI*4):stride;
