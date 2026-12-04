@@ -789,7 +789,7 @@ function draw(timestamp){
  const step=lastFrame?Math.min((timestamp-lastFrame)/16.667,2):1;
  lastFrame=timestamp;
  update(step);
- const focus=ball.owner>=0?players[ball.owner]:ball;
+ const focus=ball.owner>=0?players[ball.owner]:(players[selected*2]||ball);
  if(focus){
   const maxX=viewH/(2*cameraZoomY),maxY=viewW/(2*cameraZoomX);
   const targetX=clamp(focus.x,maxX,W-maxX);
