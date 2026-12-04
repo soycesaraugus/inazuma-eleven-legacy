@@ -615,7 +615,8 @@ function update(step){
  const meter=document.getElementById("chargeDisplay");if(charge.type){const pct=Math.min(100,Math.round((performance.now()-charge.start)/1100*100));meter.style.display="block";document.getElementById("chargeLabel").textContent=(charge.type==="pass"?"CARGANDO PASE ":"CARGANDO TIRO ")+pct+"%";document.getElementById("chargeFill").style.width=pct+"%";}else if(restart||keeperHands>=0){const time=restart?restart.time:keeperTime;meter.style.display="block";document.getElementById("chargeLabel").textContent=(restart?(restart.type==="throwIn"?"BANDA":restart.type==="corner"?"CÓRNER":"SAQUE DE PUERTA"):"PORTERO") +" · "+Math.max(0,Math.ceil(time))+"s";document.getElementById("chargeFill").style.width=Math.max(0,time/8*100)+"%";}else{meter.style.display="none";}
 }
 let animationClock=0;
-const apoloSpriteSheet=new Image(); // Sprite externo desactivado hasta integrar una hoja con celdas válidas.
+const apoloSpriteSheet=new Image();
+apoloSpriteSheet.src="assets/apolo_sprites.webp";
 function drawApoloSprite(p,c){
  const idx=players.indexOf(p),hasBall=idx>=0&&ball.owner===idx;
  const action=p.actionTime>0?p.action:null;
